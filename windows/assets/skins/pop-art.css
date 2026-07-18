@@ -1,0 +1,883 @@
+/* Pop Art / 波普漫画：高对比色块、粗描边、本戴点阵、漫画偏移阴影 */
+:root.codex-dream-skin {
+  color-scheme: light;
+  --dream-accent: #ff2d8a;
+  --dream-accent-ink: #141414;
+  --dream-pop-yellow: #ffe600;
+  --dream-pop-cyan: #00d4ff;
+  --dream-pop-ink: #141414;
+  --dream-art-position: 72% 45%;
+  --dream-canvas: #fff4d6;
+  --dream-surface: #fffaf0;
+  --dream-surface-raised: #ffffff;
+  --dream-sidebar: #ffe9a8;
+  --dream-text: #141414;
+  --dream-text-muted: #1f1f1f;
+  --dream-line: #141414;
+  --dream-line-soft: color-mix(in oklab, #141414 55%, transparent);
+  --dream-accent-soft: color-mix(in oklab, var(--dream-accent) 18%, var(--dream-surface));
+  --dream-accent-hover: color-mix(in oklab, var(--dream-accent) 28%, var(--dream-surface));
+  --dream-hero-shade: color-mix(in oklab, var(--dream-surface) 88%, transparent);
+  --dream-ambient-opacity: .22;
+  --dream-shadow: 4px 4px 0 var(--dream-pop-ink), 8px 8px 0 var(--dream-pop-yellow);
+  --dream-immersive-edge: color-mix(in oklab, var(--dream-surface) 62%, transparent);
+  --dream-immersive-mid: color-mix(in oklab, var(--dream-surface) 42%, transparent);
+  --dream-immersive-far: color-mix(in oklab, var(--dream-surface) 22%, transparent);
+  --dream-immersive-sidebar: color-mix(in oklab, var(--dream-sidebar) 72%, transparent);
+  --dream-task-immersive-sidebar: color-mix(in oklab, var(--dream-sidebar) 84%, transparent);
+  --dream-immersive-composer: color-mix(in oklab, var(--dream-surface-raised) 92%, var(--dream-pop-yellow) 8%);
+  --dream-immersive-line: color-mix(in oklab, var(--dream-pop-ink) 70%, transparent);
+  /* 任务态略浓于首页，避免厚纱把壁纸糊成浅白底（与苹果皮肤同结构） */
+  --dream-task-immersive-edge: color-mix(in oklab, var(--dream-surface) 58%, transparent);
+  --dream-task-immersive-mid: color-mix(in oklab, var(--dream-surface) 38%, transparent);
+  --dream-task-immersive-far: color-mix(in oklab, var(--dream-surface) 22%, transparent);
+  --dream-dot: radial-gradient(circle, color-mix(in oklab, var(--dream-accent) 55%, transparent) 1.15px, transparent 1.25px);
+  --dream-dot-size: 9px 9px;
+}
+
+:root.codex-dream-skin.dream-theme-dark {
+  color-scheme: dark;
+  --dream-accent: #ff3db8;
+  --dream-accent-ink: #141414;
+  --dream-pop-yellow: #ffe600;
+  --dream-pop-cyan: #35e8ff;
+  --dream-pop-ink: #f5f5f5;
+  --dream-canvas: #12091a;
+  --dream-surface: #1a1024;
+  --dream-surface-raised: #241633;
+  --dream-sidebar: #0f0718;
+  --dream-text: #fff6e8;
+  --dream-text-muted: #c9b8d8;
+  --dream-line: #ffe600;
+  --dream-line-soft: color-mix(in oklab, #ffe600 45%, transparent);
+  --dream-accent-soft: color-mix(in oklab, var(--dream-accent) 24%, var(--dream-surface));
+  --dream-accent-hover: color-mix(in oklab, var(--dream-accent) 34%, var(--dream-surface));
+  --dream-hero-shade: color-mix(in oklab, var(--dream-surface) 86%, transparent);
+  --dream-ambient-opacity: .28;
+  --dream-shadow: 4px 4px 0 #000, 8px 8px 0 var(--dream-accent);
+  --dream-immersive-edge: color-mix(in oklab, var(--dream-surface) 55%, transparent);
+  --dream-immersive-mid: color-mix(in oklab, var(--dream-surface) 36%, transparent);
+  --dream-immersive-far: color-mix(in oklab, var(--dream-surface) 20%, transparent);
+  --dream-immersive-sidebar: color-mix(in oklab, var(--dream-sidebar) 70%, transparent);
+  --dream-task-immersive-sidebar: color-mix(in oklab, var(--dream-sidebar) 82%, transparent);
+  --dream-immersive-composer: color-mix(in oklab, var(--dream-surface-raised) 90%, var(--dream-accent) 10%);
+  --dream-immersive-line: color-mix(in oklab, var(--dream-pop-yellow) 70%, transparent);
+  --dream-task-immersive-edge: color-mix(in oklab, var(--dream-surface) 60%, transparent);
+  --dream-task-immersive-mid: color-mix(in oklab, var(--dream-surface) 40%, transparent);
+  --dream-task-immersive-far: color-mix(in oklab, var(--dream-surface) 22%, transparent);
+  --dream-dot: radial-gradient(circle, color-mix(in oklab, var(--dream-pop-cyan) 50%, transparent) 1.15px, transparent 1.25px);
+}
+
+html.codex-dream-skin body {
+  background: var(--dream-canvas) !important;
+  color: var(--dream-text) !important;
+  font-family: "Segoe UI Black", "Arial Black", "Microsoft YaHei UI", "Segoe UI", system-ui, sans-serif !important;
+  letter-spacing: 0.01em;
+}
+
+/* 波普浅色底：强制正文/侧栏/输入为黑色，避免原生 dark token 白字看不见 */
+html.codex-dream-skin.dream-theme-light,
+html.codex-dream-skin.dream-theme-light body,
+html.codex-dream-skin.dream-theme-light main.main-surface,
+html.codex-dream-skin.dream-theme-light aside.app-shell-left-panel,
+html.codex-dream-skin.dream-theme-light [role="main"],
+html.codex-dream-skin.dream-theme-light .dream-home,
+html.codex-dream-skin.dream-theme-light .dream-task,
+html.codex-dream-skin.dream-theme-light .composer-surface-chrome,
+html.codex-dream-skin.dream-theme-light .ProseMirror,
+html.codex-dream-skin.dream-theme-light article,
+html.codex-dream-skin.dream-theme-light [data-message-author-role],
+html.codex-dream-skin.dream-theme-light p,
+html.codex-dream-skin.dream-theme-light span,
+html.codex-dream-skin.dream-theme-light div,
+html.codex-dream-skin.dream-theme-light label,
+html.codex-dream-skin.dream-theme-light li,
+html.codex-dream-skin.dream-theme-light a,
+html.codex-dream-skin.dream-theme-light button,
+html.codex-dream-skin.dream-theme-light input,
+html.codex-dream-skin.dream-theme-light textarea,
+html.codex-dream-skin.dream-theme-light h1,
+html.codex-dream-skin.dream-theme-light h2,
+html.codex-dream-skin.dream-theme-light h3,
+html.codex-dream-skin.dream-theme-light h4,
+html.codex-dream-skin.dream-theme-light svg,
+html.codex-dream-skin.dream-theme-light [class*="text-token"],
+html.codex-dream-skin.dream-theme-light [class*="text-"],
+html.codex-dream-skin.dream-theme-light [class~="text-white"],
+html.codex-dream-skin.dream-theme-light [class*="placeholder:"] {
+  color: var(--dream-text) !important;
+  fill: currentColor;
+  -webkit-text-fill-color: var(--dream-text);
+}
+
+html.codex-dream-skin.dream-theme-light ::placeholder {
+  color: var(--dream-text-muted) !important;
+  opacity: 0.72 !important;
+  -webkit-text-fill-color: var(--dream-text-muted);
+}
+
+html.codex-dream-skin.dream-theme-light aside.app-shell-left-panel [aria-current="page"],
+html.codex-dream-skin.dream-theme-light aside.app-shell-left-panel [class~="bg-token-list-hover-background"],
+html.codex-dream-skin.dream-theme-light button[class~="bg-token-foreground"],
+html.codex-dream-skin.dream-theme-light .dream-home .group\/home-suggestions button > span:first-child > span:first-child {
+  color: var(--dream-text) !important;
+  -webkit-text-fill-color: var(--dream-text);
+}
+
+html.codex-dream-skin aside.app-shell-left-panel {
+  color: var(--dream-text) !important;
+  background:
+    var(--dream-dot),
+    var(--dream-sidebar) !important;
+  background-size: var(--dream-dot-size), auto !important;
+  border-color: var(--dream-line) !important;
+  border-right: 3px solid var(--dream-line) !important;
+  box-shadow: inset -3px 0 0 var(--dream-pop-yellow) !important;
+  backdrop-filter: none !important;
+}
+
+html.codex-dream-skin aside.app-shell-left-panel nav {
+  background: transparent !important;
+}
+
+html.codex-dream-skin aside.app-shell-left-panel button {
+  color: var(--dream-text) !important;
+  transition: background-color 180ms cubic-bezier(.22, 1, .36, 1), color 180ms cubic-bezier(.22, 1, .36, 1) !important;
+}
+
+html.codex-dream-skin aside.app-shell-left-panel button:hover {
+  background: var(--dream-pop-yellow) !important;
+  color: var(--dream-pop-ink) !important;
+  box-shadow: 2px 2px 0 var(--dream-line) !important;
+}
+
+html.codex-dream-skin aside.app-shell-left-panel [class~="bg-token-list-hover-background"],
+html.codex-dream-skin aside.app-shell-left-panel [aria-current="page"] {
+  color: var(--dream-text) !important;
+  background: var(--dream-accent) !important;
+  box-shadow: 3px 3px 0 var(--dream-line) !important;
+  border: 2px solid var(--dream-line) !important;
+  -webkit-text-fill-color: var(--dream-text);
+}
+
+html.codex-dream-skin aside.app-shell-left-panel svg,
+html.codex-dream-skin aside.app-shell-left-panel [class*="text-token"] {
+  color: currentColor;
+}
+
+html.codex-dream-skin main.main-surface {
+  position: relative;
+  isolation: isolate;
+  overflow: hidden !important;
+  color: var(--dream-text) !important;
+  background: var(--dream-surface) !important;
+  border-color: var(--dream-line-soft) !important;
+  box-shadow: inset 0 1px color-mix(in oklab, var(--dream-surface-raised) 72%, transparent) !important;
+}
+
+html.codex-dream-skin main.main-surface > header.app-header-tint {
+  /* Preserve Codex's native fixed header geometry and side-panel controls. */
+  color: var(--dream-text) !important;
+  background: color-mix(in oklab, var(--dream-surface) 94%, transparent) !important;
+  border-color: var(--dream-line-soft) !important;
+  backdrop-filter: blur(12px) saturate(1.05) !important;
+}
+
+/* Wide art also reaches the native application menu, which sits outside the
+   main surface and needs its own dark-theme legibility layer. */
+html.codex-dream-skin.dream-theme-dark [class~="group/application-menu-top-bar"] {
+  color: var(--dream-text) !important;
+  background: color-mix(in oklab, var(--dream-sidebar) 90%, transparent) !important;
+  border-bottom: 1px solid var(--dream-line-soft) !important;
+  box-shadow: 0 1px 12px color-mix(in oklab, var(--dream-canvas) 72%, transparent) !important;
+  backdrop-filter: blur(16px) saturate(.9) !important;
+}
+
+html.codex-dream-skin.dream-theme-dark [class~="group/application-menu-top-bar"] button,
+html.codex-dream-skin.dream-theme-dark [class~="group/application-menu-top-bar"] svg {
+  color: var(--dream-text) !important;
+  text-shadow: 0 1px 2px color-mix(in oklab, var(--dream-canvas) 82%, transparent) !important;
+}
+
+#codex-dream-skin-chrome {
+  display: none !important;
+  pointer-events: none !important;
+}
+
+html.codex-dream-skin [role="main"] {
+  color: var(--dream-text);
+}
+
+/* Task routes use the art as a quiet atmospheric layer. Wide banners are shown
+   at their natural width instead of being enlarged and center-cropped. */
+html.codex-dream-skin .dream-task {
+  position: relative;
+  isolation: isolate;
+  min-height: 100%;
+  background: var(--dream-surface) !important;
+}
+
+html.codex-dream-skin .dream-task::before {
+  content: "";
+  position: absolute;
+  z-index: 0;
+  inset: 0;
+  pointer-events: none;
+  opacity: var(--dream-ambient-opacity);
+  background-image: var(--dream-art);
+  background-repeat: no-repeat;
+  background-position: var(--dream-art-position);
+  background-size: cover;
+  mask-image: linear-gradient(to bottom, oklch(0 0 0) 0, oklch(0 0 0 / .92) 38%, transparent 88%);
+}
+
+html.codex-dream-skin.dream-art-wide .dream-task::before {
+  background-position: center top;
+  background-size: 100% auto;
+}
+
+html.codex-dream-skin.dream-art-wide:not(.dream-task-banner) .dream-task::before {
+  background-position: var(--dream-art-position);
+  background-size: cover;
+  mask-image: linear-gradient(to bottom, oklch(0 0 0) 0, oklch(0 0 0 / .92) 44%, oklch(0 0 0 / .72) 100%);
+}
+
+html.codex-dream-skin.dream-task-banner .dream-task::before {
+  bottom: auto;
+  height: min(46vh, 520px);
+  opacity: calc(var(--dream-ambient-opacity) * 1.8);
+  mask-image: linear-gradient(to bottom, oklch(0 0 0) 0, oklch(0 0 0 / .9) 52%, transparent 100%);
+}
+
+html.codex-dream-skin.dream-task-off .dream-task::before {
+  display: none;
+}
+
+html.codex-dream-skin .dream-task > * {
+  position: relative;
+  z-index: 1;
+}
+
+html.codex-dream-skin .dream-task article,
+html.codex-dream-skin .dream-task [data-message-author-role] {
+  color: var(--dream-text);
+}
+
+/* The home route keeps the source image expressive, with a semantic safe-area
+   wash selected from image focus metadata. */
+html.codex-dream-skin .dream-home {
+  --thread-content-max-width: min(1180px, calc(100cqw - 56px)) !important;
+  overflow-x: hidden !important;
+  background: var(--dream-surface) !important;
+}
+
+.dream-home > div:first-child {
+  min-height: 100% !important;
+  padding-top: 24px !important;
+}
+
+.dream-home > div:first-child > div:first-child {
+  flex: 0 0 clamp(390px, 42cqw, 510px) !important;
+  min-height: 390px !important;
+  align-items: flex-start !important;
+  padding-bottom: 0 !important;
+}
+
+.dream-home > div:first-child > div:first-child > div:first-child {
+  position: relative !important;
+  isolation: isolate;
+  width: calc(100% - 56px) !important;
+  max-width: 1180px !important;
+  height: clamp(230px, 27cqw, 326px) !important;
+  min-height: 230px !important;
+  flex: 0 1 auto !important;
+  padding: 0 !important;
+  overflow: hidden !important;
+  border: 3px solid var(--dream-line) !important;
+  border-radius: 8px !important;
+  background-image: var(--dream-art) !important;
+  background-repeat: no-repeat !important;
+  background-size: cover !important;
+  background-position: var(--dream-art-position) !important;
+  box-shadow: var(--dream-shadow) !important;
+  transform: rotate(-0.4deg);
+}
+
+html.codex-dream-skin.dream-art-wide .dream-home > div:first-child > div:first-child > div:first-child {
+  background-size: cover !important;
+}
+
+.dream-home > div:first-child > div:first-child > div:first-child::before {
+  content: "";
+  position: absolute;
+  z-index: 0;
+  inset: 0;
+  pointer-events: none;
+  background: linear-gradient(90deg, var(--dream-hero-shade) 0 32%, transparent 70%);
+}
+
+html.codex-dream-skin.dream-safe-right .dream-home > div:first-child > div:first-child > div:first-child::before {
+  background: linear-gradient(270deg, var(--dream-hero-shade) 0 32%, transparent 70%);
+}
+
+html.codex-dream-skin.dream-safe-center .dream-home > div:first-child > div:first-child > div:first-child::before {
+  background: radial-gradient(ellipse at center, var(--dream-hero-shade) 0 23%, transparent 72%);
+}
+
+html.codex-dream-skin.dream-safe-none .dream-home > div:first-child > div:first-child > div:first-child::before {
+  background: transparent;
+}
+
+.dream-home > div:first-child > div:first-child > div:first-child > div:first-child {
+  position: relative;
+  z-index: 1;
+  box-sizing: border-box;
+  height: 100%;
+  align-items: center !important;
+  justify-content: flex-start !important;
+  padding: 30px 40px;
+}
+
+.dream-home > div:first-child > div:first-child > div:first-child > div:first-child > div:first-child {
+  width: min(48%, 520px) !important;
+  align-items: flex-start !important;
+  gap: 0 !important;
+}
+
+html.codex-dream-skin.dream-safe-right .dream-home > div:first-child > div:first-child > div:first-child > div:first-child {
+  justify-content: flex-end !important;
+}
+
+html.codex-dream-skin.dream-safe-right .dream-home > div:first-child > div:first-child > div:first-child > div:first-child > div:first-child {
+  align-items: flex-end !important;
+  text-align: right !important;
+}
+
+html.codex-dream-skin.dream-safe-center .dream-home > div:first-child > div:first-child > div:first-child > div:first-child {
+  justify-content: center !important;
+}
+
+html.codex-dream-skin.dream-safe-center .dream-home > div:first-child > div:first-child > div:first-child > div:first-child > div:first-child {
+  align-items: center !important;
+  text-align: center !important;
+}
+
+.dream-home [data-testid="home-icon"] {
+  display: none !important;
+}
+
+.dream-home [data-feature="game-source"] {
+  display: flex !important;
+  flex-direction: column !important;
+  align-items: inherit !important;
+  justify-content: flex-start !important;
+  max-width: 100% !important;
+  color: var(--dream-text) !important;
+  font-size: 30px !important;
+  line-height: 1.15 !important;
+  font-weight: 900 !important;
+  text-transform: uppercase;
+  text-align: inherit !important;
+  text-shadow:
+    2px 2px 0 var(--dream-pop-yellow),
+    4px 4px 0 var(--dream-line);
+  opacity: 1 !important;
+  pointer-events: auto !important;
+}
+
+.dream-home [data-feature="game-source"] button {
+  margin: 0 4px;
+  padding: 2px 10px;
+  border: 2px solid var(--dream-line);
+  border-radius: 999px;
+  color: var(--dream-pop-ink) !important;
+  background: var(--dream-pop-cyan) !important;
+  box-shadow: 2px 2px 0 var(--dream-line);
+  text-underline-offset: 4px;
+}
+
+.dream-home > div:first-child > div:first-child > div:first-child > div:nth-child(2) {
+  left: 0 !important;
+  right: 0 !important;
+  top: 100% !important;
+  margin-top: 16px !important;
+}
+
+.dream-home .group\/home-suggestions {
+  overflow: visible !important;
+}
+
+.dream-home .group\/home-suggestions button {
+  min-height: 112px !important;
+  padding: 16px 14px !important;
+  align-items: stretch !important;
+  justify-content: flex-start !important;
+  color: var(--dream-text) !important;
+  border: 3px solid var(--dream-line) !important;
+  border-radius: 6px !important;
+  background:
+    var(--dream-dot),
+    var(--dream-surface-raised) !important;
+  background-size: var(--dream-dot-size), auto !important;
+  box-shadow: 4px 4px 0 var(--dream-line) !important;
+  transition: transform 160ms cubic-bezier(.22, 1, .36, 1), box-shadow 160ms cubic-bezier(.22, 1, .36, 1), background-color 160ms cubic-bezier(.22, 1, .36, 1) !important;
+}
+
+.dream-home .group\/home-suggestions button:hover {
+  transform: translate(-2px, -2px) !important;
+  border-color: var(--dream-line) !important;
+  background:
+    var(--dream-dot),
+    var(--dream-pop-yellow) !important;
+  background-size: var(--dream-dot-size), auto !important;
+  box-shadow: 6px 6px 0 var(--dream-line) !important;
+}
+
+/* 与苹果皮肤同一套居中结构，避免原生 justify-start 导致三枚图标不齐 */
+.dream-home .group\/home-suggestions button > span:first-child {
+  align-items: center !important;
+  min-height: 38px !important;
+}
+
+.dream-home .group\/home-suggestions button > span:first-child > span:first-child {
+  width: 38px !important;
+  height: 38px !important;
+  display: inline-flex !important;
+  align-items: center !important;
+  justify-content: center !important;
+  flex-shrink: 0 !important;
+  border-radius: 4px;
+  border: 2px solid var(--dream-line);
+  color: var(--dream-text) !important;
+  background: var(--dream-accent) !important;
+  box-shadow: 2px 2px 0 var(--dream-line);
+  -webkit-text-fill-color: var(--dream-text);
+}
+
+.dream-home .group\/home-suggestions button svg {
+  width: 18px !important;
+  height: 18px !important;
+  display: block !important;
+  margin: 0 !important;
+  flex-shrink: 0 !important;
+  color: currentColor !important;
+}
+
+html.codex-dream-skin .composer-surface-chrome {
+  color: var(--dream-text) !important;
+  border: 3px solid var(--dream-line) !important;
+  border-radius: 8px !important;
+  background: color-mix(in oklab, var(--dream-surface-raised) 96%, var(--dream-pop-yellow) 4%) !important;
+  box-shadow: 4px 4px 0 var(--dream-line), 8px 8px 0 var(--dream-accent) !important;
+  backdrop-filter: none !important;
+  overflow: hidden !important;
+  box-sizing: border-box !important;
+}
+
+html.codex-dream-skin .ProseMirror {
+  color: var(--dream-text) !important;
+  caret-color: var(--dream-accent) !important;
+}
+
+html.codex-dream-skin button[class~="bg-token-foreground"] {
+  color: var(--dream-text) !important;
+  background: var(--dream-accent) !important;
+  border: 2px solid var(--dream-line) !important;
+  box-shadow: 3px 3px 0 var(--dream-line) !important;
+  -webkit-text-fill-color: var(--dream-text);
+}
+
+html.codex-dream-skin [data-message-author-role],
+html.codex-dream-skin article {
+  color: var(--dream-text);
+}
+
+/* A 16:9 or wider image is painted once on the native window. The sidebar,
+   title bar and route surface become coordinated readability layers instead
+   of repeating or cropping the image inside individual panels. */
+html.codex-dream-skin.dream-art-wide:has(main.main-surface.dream-home-shell) body,
+html.codex-dream-skin.dream-art-wide:is(.dream-task-ambient, .dream-task-banner):has(main.main-surface:not(.dream-home-shell)) body {
+  background-color: var(--dream-canvas) !important;
+  background-image: var(--dream-art) !important;
+  background-position: var(--dream-art-position) !important;
+  background-size: cover !important;
+  background-repeat: no-repeat !important;
+  background-attachment: fixed !important;
+}
+
+html.codex-dream-skin.dream-art-wide:has(main.main-surface.dream-home-shell)
+  aside.app-shell-left-panel,
+html.codex-dream-skin.dream-art-wide:is(.dream-task-ambient, .dream-task-banner):has(main.main-surface:not(.dream-home-shell))
+  aside.app-shell-left-panel {
+  background: linear-gradient(90deg,
+    var(--dream-immersive-sidebar),
+    var(--dream-immersive-edge)) !important;
+  border: 0 !important;
+  border-radius: 0 !important;
+  box-shadow: none !important;
+  backdrop-filter: none !important;
+}
+
+html.codex-dream-skin.dream-art-wide:is(.dream-task-ambient, .dream-task-banner):has(main.main-surface:not(.dream-home-shell))
+  aside.app-shell-left-panel {
+  background: linear-gradient(90deg,
+    var(--dream-task-immersive-sidebar),
+    var(--dream-task-immersive-edge)) !important;
+}
+
+html.codex-dream-skin.dream-art-wide:has(main.main-surface.dream-home-shell)
+  aside.app-shell-left-panel::after,
+html.codex-dream-skin.dream-art-wide:is(.dream-task-ambient, .dream-task-banner):has(main.main-surface:not(.dream-home-shell))
+  aside.app-shell-left-panel::after {
+  background: transparent !important;
+}
+
+html.codex-dream-skin.dream-art-wide main.main-surface.dream-home-shell,
+html.codex-dream-skin.dream-art-wide:is(.dream-task-ambient, .dream-task-banner) main.main-surface:not(.dream-home-shell) {
+  background: linear-gradient(90deg,
+    var(--dream-immersive-edge),
+    var(--dream-immersive-mid) 64%,
+    var(--dream-immersive-far)) !important;
+  border: 0 !important;
+  border-radius: 0 !important;
+  box-shadow: none !important;
+}
+
+html.codex-dream-skin.dream-art-wide:is(.dream-task-ambient, .dream-task-banner) main.main-surface:not(.dream-home-shell) {
+  background: linear-gradient(90deg,
+    var(--dream-task-immersive-edge),
+    var(--dream-task-immersive-mid) 64%,
+    var(--dream-task-immersive-far)) !important;
+}
+
+html.codex-dream-skin.dream-art-wide:is(.dream-task-ambient, .dream-task-banner) .dream-task {
+  background: transparent !important;
+}
+
+html.codex-dream-skin.dream-art-wide:is(.dream-task-ambient, .dream-task-banner) .dream-task::before {
+  content: none !important;
+}
+
+html.codex-dream-skin.dream-art-wide main.main-surface > header.app-header-tint {
+  background: transparent !important;
+  border-bottom: 0 !important;
+  box-shadow: none !important;
+  backdrop-filter: none !important;
+  text-shadow: 0 1px 2px color-mix(in oklab, var(--dream-canvas) 86%, transparent),
+    0 0 8px color-mix(in oklab, var(--dream-canvas) 58%, transparent) !important;
+}
+
+html.codex-dream-skin.dream-art-wide main.main-surface > header.app-header-tint svg {
+  filter: drop-shadow(0 1px 2px color-mix(in oklab, var(--dream-canvas) 72%, transparent));
+}
+
+html.codex-dream-skin.dream-art-wide main.main-surface [role="main"] {
+  background: transparent !important;
+}
+
+/* art-wide：还原 Work 原生几何，保留 absolute 建议卡相对标题的初始位置 */
+html.codex-dream-skin.dream-art-wide main.main-surface.dream-home-shell
+  .dream-home > div:first-child {
+  min-height: 100% !important;
+  padding-top: 0 !important;
+}
+
+html.codex-dream-skin.dream-art-wide main.main-surface.dream-home-shell
+  .dream-home > div:first-child > div:first-child {
+  flex: 1 1 0% !important;
+  min-height: 0 !important;
+  align-items: flex-end !important;
+  justify-content: center !important;
+  padding-bottom: unset !important;
+}
+
+html.codex-dream-skin.dream-art-wide main.main-surface.dream-home-shell
+  .dream-home > div:first-child > div:first-child > div:first-child {
+  border: 0 !important;
+  border-radius: 0 !important;
+  background: transparent !important;
+  box-shadow: none !important;
+  transform: none !important;
+  overflow: visible !important;
+  height: fit-content !important;
+  min-height: 0 !important;
+  width: min(100%, var(--thread-content-max-width)) !important;
+  max-width: var(--thread-content-max-width) !important;
+  flex: 0 1 auto !important;
+  padding: 0 !important;
+  align-self: center !important;
+}
+
+html.codex-dream-skin.dream-art-wide main.main-surface.dream-home-shell
+  .dream-home > div:first-child > div:first-child > div:first-child::before {
+  content: none !important;
+}
+
+html.codex-dream-skin.dream-art-wide main.main-surface.dream-home-shell
+  .dream-home > div:first-child > div:first-child > div:first-child > div:first-child {
+  height: auto !important;
+  min-height: 7rem !important;
+  align-items: flex-end !important;
+  justify-content: center !important;
+  padding: 0 !important;
+  flex: 0 0 auto !important;
+}
+
+html.codex-dream-skin.dream-art-wide main.main-surface.dream-home-shell
+  .dream-home > div:first-child > div:first-child > div:first-child > div:first-child > div:first-child {
+  width: auto !important;
+  max-width: 100% !important;
+  align-items: center !important;
+  gap: unset !important;
+}
+
+html.codex-dream-skin.dream-art-wide main.main-surface.dream-home-shell
+  .dream-home > div:first-child > div:first-child > div:first-child > div:nth-child(2) {
+  left: var(--composer-suggestion-inline-inset, 0px) !important;
+  right: var(--composer-suggestion-inline-inset, 0px) !important;
+  top: 100% !important;
+  margin-top: 2rem !important;
+}
+
+html.codex-dream-skin.dream-art-wide main.main-surface.dream-home-shell
+  .dream-home .group\/home-suggestions button {
+  background:
+    var(--dream-dot),
+    color-mix(in oklab, var(--dream-surface-raised) 82%, transparent) !important;
+  background-size: var(--dream-dot-size), auto !important;
+  border: 3px solid var(--dream-line) !important;
+  box-shadow: 4px 4px 0 var(--dream-line) !important;
+  backdrop-filter: none !important;
+}
+
+/* The composer owns exactly one solid readability surface. Native bottom
+   gradients are cleared below so the control never appears double stacked. */
+html.codex-dream-skin.dream-art-wide .composer-surface-chrome {
+  color: var(--dream-text) !important;
+  background: var(--dream-immersive-composer) !important;
+  border: 3px solid var(--dream-line) !important;
+  box-shadow: 4px 4px 0 var(--dream-line), 8px 8px 0 var(--dream-accent) !important;
+  backdrop-filter: none !important;
+}
+
+html.codex-dream-skin.dream-art-wide .composer-surface-chrome::before {
+  content: none !important;
+}
+
+/* Home utility + composer:
+   波普粗描边不适合「上下拼缝去顶边」——会导致输入框上边缘消失、右上角破框。
+   改为两个各自完整的框，顶/右/底/左边齐全。 */
+html.codex-dream-skin .dream-home-utility {
+  border: 3px solid var(--dream-line) !important;
+  border-radius: 8px !important;
+  background: var(--dream-immersive-composer) !important;
+  box-shadow: 3px 3px 0 var(--dream-line) !important;
+  overflow: hidden !important;
+  margin-bottom: 10px !important;
+}
+
+html.codex-dream-skin .dream-home:has(.dream-home-utility) .composer-surface-chrome,
+html.codex-dream-skin.dream-art-wide .dream-home:has(.dream-home-utility) .composer-surface-chrome {
+  border: 3px solid var(--dream-line) !important;
+  border-top: 3px solid var(--dream-line) !important;
+  border-radius: 8px !important;
+  background: var(--dream-immersive-composer) !important;
+  box-shadow: 4px 4px 0 var(--dream-line), 8px 8px 0 var(--dream-accent) !important;
+  overflow: hidden !important;
+}
+
+/* Plugins, scheduled tasks and search routes ship opaque sticky wrappers.
+   Clear only full-window or sticky route chrome, leaving functional cards and
+   their hover states intact. */
+html.codex-dream-skin.dream-art-wide:is(.dream-task-ambient, .dream-task-banner)
+  main.main-surface:not(.dream-home-shell) div.sticky:has(input[type="text"]),
+html.codex-dream-skin.dream-art-wide:is(.dream-task-ambient, .dream-task-banner)
+  main.main-surface:not(.dream-home-shell) div.sticky:has(input[type="text"])::after {
+  background: transparent !important;
+}
+
+html.codex-dream-skin.dream-art-wide:is(.dream-task-ambient, .dream-task-banner)
+  main.main-surface:not(.dream-home-shell) div.no-drag:has(> input[type="text"]) {
+  background: var(--dream-immersive-composer) !important;
+  border: 0 !important;
+  box-shadow: inset 0 0 0 1px var(--dream-immersive-line) !important;
+  backdrop-filter: none !important;
+}
+
+html.codex-dream-skin.dream-art-wide:is(.dream-task-ambient, .dream-task-banner)
+  main.main-surface:not(.dream-home-shell)
+  [class~="bg-token-main-surface-primary"][class~="h-full"][class~="w-full"] {
+  background: transparent !important;
+}
+
+html.codex-dream-skin.dream-art-wide main.main-surface .app-shell-main-content-frame {
+  border-top: 0 !important;
+}
+
+html.codex-dream-skin.dream-art-wide main.main-surface .app-shell-main-content-top-fade {
+  display: none !important;
+  background: transparent !important;
+}
+
+html.codex-dream-skin.dream-art-wide main.main-surface
+  .thread-scroll-container .bg-gradient-to-t.from-token-main-surface-primary {
+  background: transparent !important;
+}
+
+@media (max-width: 1120px) {
+  html.codex-dream-skin .dream-home {
+    --thread-content-max-width: min(940px, calc(100cqw - 36px)) !important;
+  }
+
+  .dream-home > div:first-child > div:first-child > div:first-child {
+    width: calc(100% - 36px) !important;
+  }
+}
+
+@media (max-width: 900px) {
+  .dream-home > div:first-child {
+    padding-top: 16px !important;
+  }
+
+  .dream-home > div:first-child > div:first-child {
+    flex-basis: 370px !important;
+    min-height: 370px !important;
+  }
+
+  .dream-home > div:first-child > div:first-child > div:first-child {
+    height: 220px !important;
+    min-height: 220px !important;
+    border-radius: 16px !important;
+  }
+
+  .dream-home > div:first-child > div:first-child > div:first-child > div:first-child {
+    padding: 24px;
+  }
+
+  .dream-home > div:first-child > div:first-child > div:first-child > div:first-child > div:first-child {
+    width: 62% !important;
+  }
+
+  .dream-home [data-feature="game-source"] {
+    font-size: 22px !important;
+  }
+
+  .dream-home .group\/home-suggestions button {
+    min-height: 104px !important;
+    padding: 12px 10px !important;
+    font-size: 12px !important;
+  }
+}
+
+@media (max-width: 680px) {
+  .dream-home > div:first-child > div:first-child > div:first-child::before,
+  html.codex-dream-skin.dream-safe-right .dream-home > div:first-child > div:first-child > div:first-child::before,
+  html.codex-dream-skin.dream-safe-center .dream-home > div:first-child > div:first-child > div:first-child::before {
+    background: color-mix(in oklab, var(--dream-surface) 78%, transparent);
+  }
+
+  .dream-home > div:first-child > div:first-child > div:first-child > div:first-child,
+  html.codex-dream-skin.dream-safe-right .dream-home > div:first-child > div:first-child > div:first-child > div:first-child,
+  html.codex-dream-skin.dream-safe-center .dream-home > div:first-child > div:first-child > div:first-child > div:first-child {
+    justify-content: center !important;
+  }
+
+  .dream-home > div:first-child > div:first-child > div:first-child > div:first-child > div:first-child,
+  html.codex-dream-skin.dream-safe-right .dream-home > div:first-child > div:first-child > div:first-child > div:first-child > div:first-child,
+  html.codex-dream-skin.dream-safe-center .dream-home > div:first-child > div:first-child > div:first-child > div:first-child > div:first-child {
+    width: min(88%, 440px) !important;
+    align-items: center !important;
+    text-align: center !important;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  html.codex-dream-skin *,
+  html.codex-dream-skin *::before,
+  html.codex-dream-skin *::after {
+    scroll-behavior: auto !important;
+    transition-duration: .01ms !important;
+  }
+}
+
+/* ========== 设置页：与波普浅色 / 壁纸同步 ========== */
+html.codex-dream-skin.dream-settings.dream-theme-light body {
+  background-color: var(--dream-canvas) !important;
+  background-image: var(--dream-art) !important;
+  background-position: var(--dream-art-position) !important;
+  background-size: cover !important;
+  background-repeat: no-repeat !important;
+  background-attachment: fixed !important;
+}
+
+html.codex-dream-skin.dream-settings.dream-theme-light aside.app-shell-left-panel {
+  background:
+    var(--dream-dot),
+    color-mix(in oklab, var(--dream-sidebar) 78%, transparent) !important;
+  background-size: var(--dream-dot-size), auto !important;
+  color: var(--dream-text) !important;
+  border-right: 3px solid var(--dream-line) !important;
+}
+
+html.codex-dream-skin.dream-settings.dream-theme-light main.main-surface {
+  background: color-mix(in oklab, var(--dream-surface) 55%, transparent) !important;
+  color: var(--dream-text) !important;
+}
+
+/* 设置右侧原生深色内容卡 → 奶油色半透明，透出波普壁纸 */
+html.codex-dream-skin.dream-settings.dream-theme-light main.main-surface .dream-settings-panel,
+html.codex-dream-skin.dream-settings.dream-theme-light main.main-surface [class~="bg-token-main-surface-primary"],
+html.codex-dream-skin.dream-settings.dream-theme-light main.main-surface [class~="bg-token-main-surface-secondary"],
+html.codex-dream-skin.dream-settings.dream-theme-light main.main-surface [class~="bg-token-sidebar-surface-primary"],
+html.codex-dream-skin.dream-settings.dream-theme-light main.main-surface [class*="bg-gray-9"],
+html.codex-dream-skin.dream-settings.dream-theme-light main.main-surface [class*="bg-zinc-9"],
+html.codex-dream-skin.dream-settings.dream-theme-light main.main-surface [class*="bg-neutral-9"],
+html.codex-dream-skin.dream-settings.dream-theme-light main.main-surface [class*="bg-black"],
+html.codex-dream-skin.dream-settings.dream-theme-light main.main-surface [class*="bg-[#"],
+html.codex-dream-skin.dream-settings.dream-theme-light main.main-surface .bg-black {
+  background: color-mix(in oklab, var(--dream-surface-raised) 86%, transparent) !important;
+  background-image: none !important;
+  color: var(--dream-text) !important;
+  border: 3px solid var(--dream-line) !important;
+  box-shadow: 4px 4px 0 var(--dream-line), 8px 8px 0 var(--dream-pop-yellow) !important;
+}
+
+/* 设置页全文强制黑字（含「返回应用」、搜索占位、选中粉底项） */
+html.codex-dream-skin.dream-settings.dream-theme-light aside.app-shell-left-panel,
+html.codex-dream-skin.dream-settings.dream-theme-light aside.app-shell-left-panel *,
+html.codex-dream-skin.dream-settings.dream-theme-light main.main-surface,
+html.codex-dream-skin.dream-settings.dream-theme-light main.main-surface *:not(input[type="checkbox"]):not(input[type="radio"]) {
+  color: var(--dream-text) !important;
+  -webkit-text-fill-color: var(--dream-text);
+  caret-color: var(--dream-accent) !important;
+}
+
+html.codex-dream-skin.dream-settings.dream-theme-light aside.app-shell-left-panel input,
+html.codex-dream-skin.dream-settings.dream-theme-light aside.app-shell-left-panel input::placeholder,
+html.codex-dream-skin.dream-settings.dream-theme-light main.main-surface input::placeholder,
+html.codex-dream-skin.dream-settings.dream-theme-light main.main-surface textarea::placeholder {
+  color: var(--dream-text-muted) !important;
+  -webkit-text-fill-color: var(--dream-text-muted);
+  opacity: 0.85 !important;
+}
+
+html.codex-dream-skin.dream-settings.dream-theme-light aside.app-shell-left-panel [aria-current="page"],
+html.codex-dream-skin.dream-settings.dream-theme-light aside.app-shell-left-panel [class~="bg-token-list-hover-background"],
+html.codex-dream-skin.dream-settings.dream-theme-light aside.app-shell-left-panel button[aria-pressed="true"] {
+  background: var(--dream-accent) !important;
+  color: var(--dream-text) !important;
+  -webkit-text-fill-color: var(--dream-text);
+  border: 2px solid var(--dream-line) !important;
+  box-shadow: 3px 3px 0 var(--dream-line) !important;
+}
+
+/* 下拉/行控件也拉回浅色可读 */
+html.codex-dream-skin.dream-settings.dream-theme-light main.main-surface button,
+html.codex-dream-skin.dream-settings.dream-theme-light main.main-surface select,
+html.codex-dream-skin.dream-settings.dream-theme-light main.main-surface [role="combobox"],
+html.codex-dream-skin.dream-settings.dream-theme-light main.main-surface [role="listbox"] {
+  background: var(--dream-surface-raised) !important;
+  color: var(--dream-text) !important;
+  -webkit-text-fill-color: var(--dream-text);
+  border: 2px solid var(--dream-line) !important;
+}

@@ -70,17 +70,25 @@ try {
     $restore.Description = 'Restore the official Codex appearance and close the CDP session'
     $restore.Save()
 
+    # Windows Terminal 作默认终端时会忽略 -WindowStyle Hidden，弹出空白黑窗。
+    # 用 wscript + VBS(Run style 0) 启动，确保托盘无控制台窗口。
+    $trayVbs = Join-Path $StateRoot 'launch-tray-hidden.vbs'
+    $trayCmd = "`"$powershell`" -NoProfile -STA -ExecutionPolicy Bypass -File `"$trayScript`"$portArgument"
+    $trayVbsLines = @(
+      'Set sh = CreateObject("WScript.Shell")'
+      ('sh.Run "{0}", 0, False' -f ($trayCmd.Replace('"', '""')))
+    )
+    Write-DreamSkinUtf8FileAtomically -Path $trayVbs -Content (($trayVbsLines -join "`r`n") + "`r`n")
+    $wscript = Join-Path $env:SystemRoot 'System32\wscript.exe'
     foreach ($folder in @($desktop, $startMenu)) {
       $tray = $shell.CreateShortcut((Join-Path $folder 'Codex Dream Skin - Tray.lnk'))
-      $tray.TargetPath = $powershell
-      $tray.Arguments = "-NoProfile -STA -WindowStyle Hidden -ExecutionPolicy Bypass -File `"$trayScript`"$portArgument"
+      $tray.TargetPath = $wscript
+      $tray.Arguments = "//B `"$trayVbs`""
       $tray.WorkingDirectory = $engine.Root
       $tray.Description = 'Open Codex Dream Skin status and theme controls in the system tray'
       $tray.Save()
     }
-    Start-Process -FilePath $powershell -ArgumentList `
-      "-NoProfile -STA -WindowStyle Hidden -ExecutionPolicy Bypass -File `"$trayScript`"$portArgument" `
-      -WindowStyle Hidden | Out-Null
+    Start-Process -FilePath $wscript -ArgumentList @('//B', $trayVbs) | Out-Null
   }
 
   if ($NoShortcuts) {

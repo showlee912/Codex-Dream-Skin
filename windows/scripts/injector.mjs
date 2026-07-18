@@ -9,6 +9,7 @@ const here = path.dirname(scriptPath);
 const root = path.resolve(here, "..");
 const SKIN_VERSION = "1.2.0";
 const MAX_ART_BYTES = 16 * 1024 * 1024;
+const MAX_CSS_BYTES = 512 * 1024;
 const STRONG_THEME_AUDIT_MS = 30000;
 const LOOPBACK_HOSTS = new Set(["127.0.0.1", "localhost", "[::1]", "::1"]);
 const BROWSER_ID_PATTERN = /^[A-Za-z0-9._-]{1,200}$/;
@@ -320,7 +321,7 @@ async function loadTheme(themeDir) {
     throw new Error("Theme image must remain inside the selected theme directory");
   }
   const extension = path.extname(imagePath).toLowerCase();
-  if (![".png", ".jpg", ".jpeg", ".webp"].includes(extension)) {
+  if (![".png", ".jpg", ".jpeg", ".webp", ".gif"].includes(extension)) {
     throw new Error(`Unsupported theme image format: ${extension || "missing"}`);
   }
   const realImagePath = await fs.realpath(imagePath);
@@ -351,6 +352,44 @@ async function loadTheme(themeDir) {
     }
     theme.palette.accent = accent;
   }
+
+  // Optional per-theme CSS: theme.json "css" relative path, default skin.css when present.
+  const cssSpecified = typeof raw.css === "string" && raw.css.trim().length > 0;
+  const cssName = normalizedText(raw.css, "css", "skin.css", 240);
+  if (path.isAbsolute(cssName)) throw new Error("Theme css must be a relative path");
+  const cssPath = path.resolve(realThemeDir, cssName);
+  const relativeCss = path.relative(realThemeDir, cssPath);
+  if (!relativeCss || relativeCss.startsWith("..") || path.isAbsolute(relativeCss)) {
+    throw new Error("Theme css must remain inside the selected theme directory");
+  }
+  if (path.extname(cssPath).toLowerCase() !== ".css") {
+    throw new Error("Theme css must be a .css file");
+  }
+  let cssText = null;
+  let cssPathResolved = null;
+  let cssStat = null;
+  if (await fileExists(cssPath)) {
+    const realCssPath = await fs.realpath(cssPath);
+    const realRelativeCss = path.relative(realThemeDir, realCssPath);
+    if (!realRelativeCss || realRelativeCss.startsWith("..") || path.isAbsolute(realRelativeCss)) {
+      throw new Error("Theme css cannot escape through a link or junction");
+    }
+    cssStat = await fs.stat(realCssPath);
+    if (!cssStat.isFile()) throw new Error("Theme css is not a file");
+    if (cssStat.size < 1) throw new Error("Theme css cannot be empty");
+    if (cssStat.size > MAX_CSS_BYTES) {
+      throw new Error(`Theme css exceeds the ${MAX_CSS_BYTES / 1024} KB limit`);
+    }
+    cssText = await fs.readFile(realCssPath, "utf8");
+    if (Buffer.byteLength(cssText, "utf8") > MAX_CSS_BYTES) {
+      throw new Error(`Theme css exceeds the ${MAX_CSS_BYTES / 1024} KB limit`);
+    }
+    cssPathResolved = realCssPath;
+    theme.css = path.basename(realCssPath);
+  } else if (cssSpecified) {
+    throw new Error(`Theme css file not found: ${cssName}`);
+  }
+
   const [themeStat, imageStat] = await Promise.all([fs.stat(themePath), fs.stat(realImagePath)]);
   if (!imageStat.isFile()) throw new Error("Theme image is not a file");
   if (imageStat.size < 1) throw new Error("Theme image cannot be empty");
@@ -358,6 +397,42 @@ async function loadTheme(themeDir) {
     throw new Error(`Theme image exceeds the ${MAX_ART_BYTES / 1024 / 1024} MB limit`);
   }
   const imageBytes = await fs.readFile(realImagePath);
+
+  // Optional mascot beside composer (e.g. animated GIF). Relative path only.
+  let mascotBytes = null;
+  let mascotPathResolved = null;
+  let mascotStat = null;
+  const mascotSpecified = typeof raw.mascot === "string" && raw.mascot.trim().length > 0;
+  if (mascotSpecified) {
+    const mascotName = normalizedText(raw.mascot, "mascot", null, 240);
+    if (!mascotName || path.isAbsolute(mascotName)) throw new Error("Theme mascot must be a relative path");
+    const mascotPath = path.resolve(realThemeDir, mascotName);
+    const relativeMascot = path.relative(realThemeDir, mascotPath);
+    if (!relativeMascot || relativeMascot.startsWith("..") || path.isAbsolute(relativeMascot)) {
+      throw new Error("Theme mascot must remain inside the selected theme directory");
+    }
+    const mascotExt = path.extname(mascotPath).toLowerCase();
+    if (![".png", ".jpg", ".jpeg", ".webp", ".gif"].includes(mascotExt)) {
+      throw new Error(`Unsupported theme mascot format: ${mascotExt || "missing"}`);
+    }
+    if (!(await fileExists(mascotPath))) throw new Error(`Theme mascot file not found: ${mascotName}`);
+    const realMascotPath = await fs.realpath(mascotPath);
+    const realRelativeMascot = path.relative(realThemeDir, realMascotPath);
+    if (!realRelativeMascot || realRelativeMascot.startsWith("..") || path.isAbsolute(realRelativeMascot)) {
+      throw new Error("Theme mascot cannot escape through a link or junction");
+    }
+    mascotStat = await fs.stat(realMascotPath);
+    if (!mascotStat.isFile()) throw new Error("Theme mascot is not a file");
+    if (mascotStat.size < 1) throw new Error("Theme mascot cannot be empty");
+    if (mascotStat.size > MAX_ART_BYTES) {
+      throw new Error(`Theme mascot exceeds the ${MAX_ART_BYTES / 1024 / 1024} MB limit`);
+    }
+    mascotBytes = await fs.readFile(realMascotPath);
+    mascotPathResolved = realMascotPath;
+    theme.mascot = path.basename(realMascotPath);
+  }
+  // panel = 右侧 QQ 秀竖栏；composer = 贴在输入框旁（噜噜等）
+  theme.mascotMode = raw.mascotMode === "panel" ? "panel" : "composer";
   if (imageBytes.length < 1 || imageBytes.length > MAX_ART_BYTES) {
     throw new Error(`Theme image must be between 1 byte and ${MAX_ART_BYTES / 1024 / 1024} MB`);
   }
@@ -370,32 +445,57 @@ async function loadTheme(themeDir) {
     .update(themeText, "utf8")
     .update("\0")
     .update(imageBytes)
+    .update("\0")
+    .update(mascotBytes ?? Buffer.alloc(0))
+    .update("\0")
+    .update(cssText ?? "", "utf8")
     .digest("hex");
+  const cssStamp = cssStat ? `${cssStat.size}:${cssStat.mtimeMs}` : "0:0";
+  const mascotStamp = mascotStat ? `${mascotStat.size}:${mascotStat.mtimeMs}` : "0:0";
   return {
     theme,
     themePath,
     imagePath: realImagePath,
     imageBytes,
+    mascotPath: mascotPathResolved,
+    mascotBytes,
+    cssText,
+    cssPath: cssPathResolved,
     fingerprint,
-    sourceStamp: `${themeStat.size}:${themeStat.mtimeMs}:${imageStat.size}:${imageStat.mtimeMs}`,
+    sourceStamp: `${themeStat.size}:${themeStat.mtimeMs}:${imageStat.size}:${imageStat.mtimeMs}:${cssStamp}:${mascotStamp}`,
   };
 }
 
 async function loadPayload(themeDir = path.join(root, "assets"), candidateTheme = null) {
   const loadedTheme = candidateTheme ?? await loadTheme(themeDir);
-  const [css, template] = await Promise.all([
+  const [fallbackCss, template] = await Promise.all([
     fs.readFile(path.join(root, "assets", "dream-skin.css"), "utf8"),
     fs.readFile(path.join(root, "assets", "renderer-inject.js"), "utf8"),
   ]);
+  const css = loadedTheme.cssText && loadedTheme.cssText.trim()
+    ? loadedTheme.cssText
+    : fallbackCss;
   const extension = path.extname(loadedTheme.imagePath).toLowerCase();
   const mime = extension === ".jpg" || extension === ".jpeg" ? "image/jpeg"
-    : extension === ".webp" ? "image/webp" : "image/png";
+    : extension === ".webp" ? "image/webp"
+    : extension === ".gif" ? "image/gif"
+    : "image/png";
   const artDataUrl = `data:${mime};base64,${loadedTheme.imageBytes.toString("base64")}`;
+  let mascotDataUrl = null;
+  if (loadedTheme.mascotBytes && loadedTheme.mascotPath) {
+    const mascotExt = path.extname(loadedTheme.mascotPath).toLowerCase();
+    const mascotMime = mascotExt === ".jpg" || mascotExt === ".jpeg" ? "image/jpeg"
+      : mascotExt === ".webp" ? "image/webp"
+      : mascotExt === ".gif" ? "image/gif"
+      : "image/png";
+    mascotDataUrl = `data:${mascotMime};base64,${loadedTheme.mascotBytes.toString("base64")}`;
+  }
   const payload = template
     .replace("__DREAM_CSS_JSON__", JSON.stringify(css))
     .replace("__DREAM_ART_JSON__", JSON.stringify(artDataUrl))
+    .replace("__DREAM_MASCOT_JSON__", JSON.stringify(mascotDataUrl))
     .replace("__DREAM_THEME_JSON__", JSON.stringify(loadedTheme.theme));
-  const { imageBytes: _imageBytes, ...themeState } = loadedTheme;
+  const { imageBytes: _imageBytes, cssText: _cssText, mascotBytes: _mascotBytes, ...themeState } = loadedTheme;
   return { ...themeState, payload };
 }
 
@@ -414,7 +514,25 @@ async function readThemeSourceStamp(loadedTheme) {
     fs.stat(loadedTheme.themePath),
     fs.stat(loadedTheme.imagePath),
   ]);
-  return `${themeStat.size}:${themeStat.mtimeMs}:${imageStat.size}:${imageStat.mtimeMs}`;
+  let cssStamp = "0:0";
+  if (loadedTheme.cssPath) {
+    try {
+      const cssStat = await fs.stat(loadedTheme.cssPath);
+      cssStamp = `${cssStat.size}:${cssStat.mtimeMs}`;
+    } catch (error) {
+      if (error?.code !== "ENOENT") throw error;
+    }
+  }
+  let mascotStamp = "0:0";
+  if (loadedTheme.mascotPath) {
+    try {
+      const mascotStat = await fs.stat(loadedTheme.mascotPath);
+      mascotStamp = `${mascotStat.size}:${mascotStat.mtimeMs}`;
+    } catch (error) {
+      if (error?.code !== "ENOENT") throw error;
+    }
+  }
+  return `${themeStat.size}:${themeStat.mtimeMs}:${imageStat.size}:${imageStat.mtimeMs}:${cssStamp}:${mascotStamp}`;
 }
 
 async function probeSession(session) {
@@ -462,7 +580,10 @@ async function connectCodexTargets(port, timeoutMs, expectedBrowserId) {
         let session;
         try {
           session = await connectTarget(target, port);
-          const probe = await probeSession(session);
+          // 冷启动时 shell DOM 晚于 CDP 就绪；单次 probe 容易误判为「无页面」
+          const remaining = Math.max(250, deadline - Date.now());
+          const probeWaitMs = Math.min(8000, remaining);
+          const probe = await waitForCodexProbe(session, probeWaitMs);
           if (probe?.codex) connected.push({ target, session, probe });
           else session.close();
         } catch (error) {
@@ -601,8 +722,7 @@ async function verifySession(session) {
       },
     };
     result.pass = result.installed && result.version === result.expectedVersion &&
-      result.stylePresent && result.chromePresent &&
-      result.chromePointerEvents === 'none' && Boolean(result.composer) && Boolean(result.sidebar) &&
+      result.stylePresent && Boolean(result.composer) && Boolean(result.sidebar) &&
       (!result.homePresent || (Boolean(result.hero) &&
         (!result.suggestionsPresent || (result.cards.length >= 2 && result.cards.length <= 4))));
     return result;
@@ -974,7 +1094,7 @@ if (path.resolve(process.argv[1] || "") === path.resolve(scriptPath)) {
   console.log(JSON.stringify({ pass: true, version: SKIN_VERSION, test: "loopback-cdp-validation" }));
   } else if (options.mode === "check-payload") {
     const loaded = await loadPayload(options.themeDir);
-    const unresolved = ["__DREAM_CSS_JSON__", "__DREAM_ART_JSON__", "__DREAM_THEME_JSON__"]
+    const unresolved = ["__DREAM_CSS_JSON__", "__DREAM_ART_JSON__", "__DREAM_MASCOT_JSON__", "__DREAM_THEME_JSON__"]
       .some((placeholder) => loaded.payload.includes(placeholder));
     if (unresolved) {
       throw new Error("Payload placeholders were not fully replaced");

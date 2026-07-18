@@ -1,0 +1,23 @@
+{
+  "schemaVersion": 1,
+  "id": "preset-yier-bubu",
+  "name": "一二布布",
+  "brandSubtitle": "YIER · BUBU",
+  "tagline": "常想一二，不思八九——奶油暖灰与床铺雾蓝的治愈陪伴台。",
+  "projectPrefix": "选择项目 · ",
+  "projectLabel": "◉  选择项目",
+  "statusText": "COZY ROOM ONLINE",
+  "quote": "WANT ONE OR TWO. NOT EIGHT OR NINE.",
+  "image": "yier-bubu-wallpaper.jpg",
+  "css": "skin.css",
+  "appearance": "light",
+  "palette": {
+    "accent": "#5b8fad"
+  },
+  "art": {
+    "focusX": 0.38,
+    "focusY": 0.48,
+    "safeArea": "right",
+    "taskMode": "ambient"
+  }
+}

@@ -612,19 +612,34 @@ try {
   $themeStateRoot = Join-Path $temporaryRoot 'theme-state'
   $themePaths = Initialize-DreamSkinThemeStore -SkillRoot $Root -StateRoot $themeStateRoot
   $initialTheme = Read-DreamSkinTheme -ThemeDirectory $themePaths.Active
-  if ($initialTheme.Theme.id -cne 'preset-romantic-rose' -or
-    $initialTheme.Theme.name -cne '桥本有菜' -or
-    $initialTheme.Theme.appearance -cne 'auto' -or
+  if ($initialTheme.Theme.id -cne 'preset-apple-liquid' -or
+    $initialTheme.Theme.name -cne '苹果液态玻璃' -or
+    $initialTheme.Theme.appearance -cne 'light' -or
     $initialTheme.Theme.art.safeArea -cne 'left' -or
     $initialTheme.Theme.art.taskMode -cne 'ambient' -or
     [System.IO.Path]::GetExtension($initialTheme.ImagePath) -cne '.jpg') {
-    throw 'Default Windows theme did not seed the Arina Hashimoto wallpaper contract.'
+    throw 'Default Windows theme did not seed the Apple Liquid wallpaper contract.'
   }
   $preseededThemes = @(Get-DreamSkinSavedThemes -StateRoot $themeStateRoot)
-  if ($preseededThemes.Count -ne 1 -or
-    $preseededThemes[0].Id -cne 'preset-romantic-rose' -or
-    $preseededThemes[0].Name -cne '桥本有菜') {
-    throw 'Arina Hashimoto was not preseeded in the Windows saved-theme menu.'
+  $preseededIds = @($preseededThemes | ForEach-Object { $_.Id } | Sort-Object)
+  if ($preseededThemes.Count -ne 5 -or
+    ($preseededIds -join ',') -cne 'preset-apple-liquid,preset-claymorphism,preset-lulu,preset-pop-art,preset-yier-bubu') {
+    throw 'Bundled presets were not preseeded in the Windows saved-theme menu.'
+  }
+  $removedQqAssets = @(
+    'assets\theme-qq-retro.json',
+    'assets\skins\qq-retro.css',
+    'assets\qq-show.png',
+    'assets\qq-show-from-mockup.png',
+    'assets\qq-show-character.png',
+    'assets\qq-retro-wallpaper.jpg',
+    'assets\qq-retro-wallpaper-source.png',
+    'assets\qq-retro-mockup-ref.png',
+    'assets\qq-retro-hd-from-ref.png',
+    'assets\qq-panel-mascot.png'
+  )
+  if (@($removedQqAssets | Where-Object { Test-Path -LiteralPath (Join-Path $Root $_) }).Count -ne 0) {
+    throw 'QQ Retro assets must not remain in the Windows package.'
   }
   $updatedTheme = Set-DreamSkinActiveTheme -ImagePath (Join-Path $Root 'assets\dream-reference.jpg') `
     -Theme $null -Name '测试主题' -StateRoot $themeStateRoot
@@ -638,11 +653,11 @@ try {
   $null = Initialize-DreamSkinThemeStore -SkillRoot $Root -StateRoot $themeStateRoot
   $idempotentTheme = Read-DreamSkinTheme -ThemeDirectory $themePaths.Active
   if ($idempotentTheme.Theme.id -cne 'custom' -or
-    @(Get-DreamSkinSavedThemes -StateRoot $themeStateRoot).Count -ne 1) {
+    @(Get-DreamSkinSavedThemes -StateRoot $themeStateRoot).Count -ne 5) {
     throw 'Theme-store initialization overwrote the active custom theme or duplicated its bundled preset.'
   }
   $savedTheme = Save-DreamSkinCurrentTheme -Name '已保存主题' -StateRoot $themeStateRoot
-  if ($savedTheme.Theme.name -cne '已保存主题' -or @(Get-DreamSkinSavedThemes -StateRoot $themeStateRoot).Count -ne 2) {
+  if ($savedTheme.Theme.name -cne '已保存主题' -or @(Get-DreamSkinSavedThemes -StateRoot $themeStateRoot).Count -ne 6) {
     throw 'Saved theme creation or discovery failed.'
   }
   $null = Use-DreamSkinSavedTheme -ThemeDirectory $savedTheme.Directory -StateRoot $themeStateRoot

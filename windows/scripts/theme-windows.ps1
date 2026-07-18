@@ -76,7 +76,7 @@ function Assert-DreamSkinImageFile {
     throw "Image does not exist: $fullPath"
   }
   $extension = [System.IO.Path]::GetExtension($fullPath).ToLowerInvariant()
-  if ($extension -notin @('.png', '.jpg', '.jpeg', '.webp')) {
+  if ($extension -notin @('.png', '.jpg', '.jpeg', '.webp', '.gif')) {
     throw "Unsupported image format: $extension"
   }
   $length = (Get-Item -LiteralPath $fullPath -Force).Length
@@ -183,6 +183,38 @@ function Write-DreamSkinTheme {
   Write-DreamSkinUtf8FileAtomically -Path $themePath -Content ($json + "`r`n")
 }
 
+function Get-DreamSkinThemeCssPath {
+  param([Parameter(Mandatory = $true)][string]$ThemeDirectory)
+  return Join-Path $ThemeDirectory 'skin.css'
+}
+
+function Sync-DreamSkinThemeCss {
+  # Copy skin.css from SourceDirectory into DestinationDirectory.
+  # When the source has no CSS, use FallbackCss instead.
+  param(
+    [Parameter(Mandatory = $true)][string]$DestinationDirectory,
+    [string]$SourceDirectory,
+    [string]$FallbackCss
+  )
+  $destinationCss = Get-DreamSkinThemeCssPath -ThemeDirectory $DestinationDirectory
+  Assert-DreamSkinNoReparseComponents -Path $destinationCss
+  $sourceCss = $null
+  if ($SourceDirectory) {
+    $candidate = Get-DreamSkinThemeCssPath -ThemeDirectory $SourceDirectory
+    if (Test-Path -LiteralPath $candidate -PathType Leaf) { $sourceCss = $candidate }
+  }
+  if (-not $sourceCss -and $FallbackCss -and (Test-Path -LiteralPath $FallbackCss -PathType Leaf)) {
+    $sourceCss = $FallbackCss
+  }
+  if ($sourceCss) {
+    Assert-DreamSkinNoReparseComponents -Path $sourceCss
+    Copy-Item -LiteralPath $sourceCss -Destination $destinationCss -Force
+    Assert-DreamSkinNoReparseComponents -Path $destinationCss
+  } elseif (Test-Path -LiteralPath $destinationCss -PathType Leaf) {
+    Remove-Item -LiteralPath $destinationCss -Force -ErrorAction SilentlyContinue
+  }
+}
+
 function Initialize-DreamSkinThemeStore {
   param(
     [Parameter(Mandatory = $true)][string]$SkillRoot,
@@ -193,42 +225,161 @@ function Initialize-DreamSkinThemeStore {
     Ensure-DreamSkinManagedDirectory -Path $directory -Root $paths.Root
   }
   $assetRoot = Join-Path $SkillRoot 'assets'
-  $assetImage = Join-Path $assetRoot 'dream-reference.jpg'
-  Assert-DreamSkinImageFile -Path $assetImage
+  $appleCss = Join-Path $assetRoot 'skins\apple-liquid.css'
+  $appleAssetTheme = Join-Path $assetRoot 'theme-apple-liquid.json'
+  $appleAssetImage = Join-Path $assetRoot 'apple-liquid-wallpaper.jpg'
+  $fallbackCss = Join-Path $assetRoot 'dream-skin.css'
+  $popCss = Join-Path $assetRoot 'skins\pop-art.css'
+  Assert-DreamSkinImageFile -Path $appleAssetImage
   $activeTheme = Join-Path $paths.Active 'theme.json'
   Assert-DreamSkinNoReparseComponents -Path $activeTheme
   if (-not (Test-Path -LiteralPath $activeTheme -PathType Leaf)) {
     Ensure-DreamSkinManagedDirectory -Path $paths.Active -Root $paths.Root
-    Assert-DreamSkinNoReparseComponents -Path (Join-Path $paths.Active 'dream-reference.jpg')
-    $activeImage = Join-Path $paths.Active 'dream-reference.jpg'
-    Copy-Item -LiteralPath (Join-Path $assetRoot 'dream-reference.jpg') `
-      -Destination $activeImage -Force
+    Assert-DreamSkinNoReparseComponents -Path (Join-Path $paths.Active 'apple-liquid-wallpaper.jpg')
+    $activeImage = Join-Path $paths.Active 'apple-liquid-wallpaper.jpg'
+    Copy-Item -LiteralPath $appleAssetImage -Destination $activeImage -Force
     Assert-DreamSkinNoReparseComponents -Path $activeImage
     Assert-DreamSkinImageFile -Path $activeImage
-    $imageArchive = Join-Path $paths.Images 'dream-reference.jpg'
+    $imageArchive = Join-Path $paths.Images 'apple-liquid-wallpaper.jpg'
     Assert-DreamSkinNoReparseComponents -Path $imageArchive
-    Copy-Item -LiteralPath (Join-Path $assetRoot 'dream-reference.jpg') `
-      -Destination $imageArchive -Force
+    Copy-Item -LiteralPath $appleAssetImage -Destination $imageArchive -Force
     Assert-DreamSkinNoReparseComponents -Path $imageArchive
     Assert-DreamSkinImageFile -Path $imageArchive
     Assert-DreamSkinNoReparseComponents -Path $activeTheme
-    Copy-Item -LiteralPath (Join-Path $assetRoot 'theme.json') -Destination $activeTheme -Force
+    Copy-Item -LiteralPath $appleAssetTheme -Destination $activeTheme -Force
+    $activeCssFallback = if (Test-Path -LiteralPath $appleCss -PathType Leaf) { $appleCss } else { $fallbackCss }
+    Sync-DreamSkinThemeCss -DestinationDirectory $paths.Active -FallbackCss $activeCssFallback
   }
-  $presetDirectory = Join-Path $paths.Saved 'preset-romantic-rose'
-  $presetTheme = Join-Path $presetDirectory 'theme.json'
-  Assert-DreamSkinNoReparseComponents -Path $presetDirectory
-  Assert-DreamSkinNoReparseComponents -Path $presetTheme
-  if (-not (Test-Path -LiteralPath $presetTheme -PathType Leaf)) {
-    Ensure-DreamSkinManagedDirectory -Path $presetDirectory -Root $paths.Root
-    $presetImage = Join-Path $presetDirectory 'dream-reference.jpg'
-    Assert-DreamSkinNoReparseComponents -Path $presetImage
-    Copy-Item -LiteralPath (Join-Path $assetRoot 'dream-reference.jpg') `
-      -Destination $presetImage -Force
-    Assert-DreamSkinNoReparseComponents -Path $presetImage
-    Assert-DreamSkinImageFile -Path $presetImage
-    Assert-DreamSkinNoReparseComponents -Path $presetTheme
-    Copy-Item -LiteralPath (Join-Path $assetRoot 'theme.json') -Destination $presetTheme -Force
+
+  # 移除已废弃的「桥本有菜」预设（若仍在主题库中）
+  $legacyRoseDirectory = Join-Path $paths.Saved 'preset-romantic-rose'
+  Assert-DreamSkinNoReparseComponents -Path $legacyRoseDirectory
+  if (Test-Path -LiteralPath $legacyRoseDirectory) {
+    Remove-Item -LiteralPath $legacyRoseDirectory -Recurse -Force -ErrorAction Stop
   }
+
+  $popDirectory = Join-Path $paths.Saved 'preset-pop-art'
+  $popThemePath = Join-Path $popDirectory 'theme.json'
+  $popAssetTheme = Join-Path $assetRoot 'theme-pop-art.json'
+  $popAssetImage = Join-Path $assetRoot 'pop-art-wallpaper.jpg'
+  if ((Test-Path -LiteralPath $popAssetTheme -PathType Leaf) -and
+    (Test-Path -LiteralPath $popAssetImage -PathType Leaf) -and
+    (Test-Path -LiteralPath $popCss -PathType Leaf) -and
+    -not (Test-Path -LiteralPath $popThemePath -PathType Leaf)) {
+    Ensure-DreamSkinManagedDirectory -Path $popDirectory -Root $paths.Root
+    Copy-Item -LiteralPath $popAssetImage -Destination (Join-Path $popDirectory 'pop-art-wallpaper.jpg') -Force
+    Copy-Item -LiteralPath $popAssetTheme -Destination $popThemePath -Force
+    Sync-DreamSkinThemeCss -DestinationDirectory $popDirectory -FallbackCss $popCss
+  } elseif (Test-Path -LiteralPath $popThemePath -PathType Leaf) {
+    if (Test-Path -LiteralPath $popCss -PathType Leaf) {
+      Sync-DreamSkinThemeCss -DestinationDirectory $popDirectory -FallbackCss $popCss
+    }
+  }
+
+  $appleDirectory = Join-Path $paths.Saved 'preset-apple-liquid'
+  $appleThemePath = Join-Path $appleDirectory 'theme.json'
+  if ((Test-Path -LiteralPath $appleAssetTheme -PathType Leaf) -and
+    (Test-Path -LiteralPath $appleAssetImage -PathType Leaf) -and
+    (Test-Path -LiteralPath $appleCss -PathType Leaf) -and
+    -not (Test-Path -LiteralPath $appleThemePath -PathType Leaf)) {
+    Ensure-DreamSkinManagedDirectory -Path $appleDirectory -Root $paths.Root
+    Copy-Item -LiteralPath $appleAssetImage -Destination (Join-Path $appleDirectory 'apple-liquid-wallpaper.jpg') -Force
+    Copy-Item -LiteralPath $appleAssetTheme -Destination $appleThemePath -Force
+    Sync-DreamSkinThemeCss -DestinationDirectory $appleDirectory -FallbackCss $appleCss
+  } elseif (Test-Path -LiteralPath $appleThemePath -PathType Leaf) {
+    if (Test-Path -LiteralPath $appleCss -PathType Leaf) {
+      Sync-DreamSkinThemeCss -DestinationDirectory $appleDirectory -FallbackCss $appleCss
+    }
+  }
+
+  $clayCss = Join-Path $assetRoot 'skins\claymorphism.css'
+  $clayDirectory = Join-Path $paths.Saved 'preset-claymorphism'
+  $clayThemePath = Join-Path $clayDirectory 'theme.json'
+  $clayAssetTheme = Join-Path $assetRoot 'theme-claymorphism.json'
+  $clayAssetImage = Join-Path $assetRoot 'claymorphism-wallpaper.jpg'
+  if ((Test-Path -LiteralPath $clayAssetTheme -PathType Leaf) -and
+    (Test-Path -LiteralPath $clayAssetImage -PathType Leaf) -and
+    (Test-Path -LiteralPath $clayCss -PathType Leaf) -and
+    -not (Test-Path -LiteralPath $clayThemePath -PathType Leaf)) {
+    Ensure-DreamSkinManagedDirectory -Path $clayDirectory -Root $paths.Root
+    Copy-Item -LiteralPath $clayAssetImage -Destination (Join-Path $clayDirectory 'claymorphism-wallpaper.jpg') -Force
+    Copy-Item -LiteralPath $clayAssetTheme -Destination $clayThemePath -Force
+    Sync-DreamSkinThemeCss -DestinationDirectory $clayDirectory -FallbackCss $clayCss
+  } elseif (Test-Path -LiteralPath $clayThemePath -PathType Leaf) {
+    if (Test-Path -LiteralPath $clayCss -PathType Leaf) {
+      Sync-DreamSkinThemeCss -DestinationDirectory $clayDirectory -FallbackCss $clayCss
+    }
+  }
+
+  $yierCss = Join-Path $assetRoot 'skins\yier-bubu.css'
+  $yierDirectory = Join-Path $paths.Saved 'preset-yier-bubu'
+  $yierThemePath = Join-Path $yierDirectory 'theme.json'
+  $yierAssetTheme = Join-Path $assetRoot 'theme-yier-bubu.json'
+  $yierAssetImage = Join-Path $assetRoot 'yier-bubu-wallpaper.jpg'
+  if ((Test-Path -LiteralPath $yierAssetTheme -PathType Leaf) -and
+    (Test-Path -LiteralPath $yierAssetImage -PathType Leaf) -and
+    (Test-Path -LiteralPath $yierCss -PathType Leaf) -and
+    -not (Test-Path -LiteralPath $yierThemePath -PathType Leaf)) {
+    Ensure-DreamSkinManagedDirectory -Path $yierDirectory -Root $paths.Root
+    Copy-Item -LiteralPath $yierAssetImage -Destination (Join-Path $yierDirectory 'yier-bubu-wallpaper.jpg') -Force
+    Copy-Item -LiteralPath $yierAssetTheme -Destination $yierThemePath -Force
+    Sync-DreamSkinThemeCss -DestinationDirectory $yierDirectory -FallbackCss $yierCss
+  } elseif (Test-Path -LiteralPath $yierThemePath -PathType Leaf) {
+    if (Test-Path -LiteralPath $yierCss -PathType Leaf) {
+      Sync-DreamSkinThemeCss -DestinationDirectory $yierDirectory -FallbackCss $yierCss
+    }
+  }
+
+  $luluCss = Join-Path $assetRoot 'skins\lulu.css'
+  $luluDirectory = Join-Path $paths.Saved 'preset-lulu'
+  $luluThemePath = Join-Path $luluDirectory 'theme.json'
+  $luluAssetTheme = Join-Path $assetRoot 'theme-lulu.json'
+  $luluAssetImage = Join-Path $assetRoot 'lulu-wallpaper.jpg'
+  $luluAssetMascot = Join-Path $assetRoot 'lulu-mascot.gif'
+  if ((Test-Path -LiteralPath $luluAssetTheme -PathType Leaf) -and
+    (Test-Path -LiteralPath $luluAssetImage -PathType Leaf) -and
+    (Test-Path -LiteralPath $luluCss -PathType Leaf) -and
+    -not (Test-Path -LiteralPath $luluThemePath -PathType Leaf)) {
+    Ensure-DreamSkinManagedDirectory -Path $luluDirectory -Root $paths.Root
+    Copy-Item -LiteralPath $luluAssetImage -Destination (Join-Path $luluDirectory 'lulu-wallpaper.jpg') -Force
+    if (Test-Path -LiteralPath $luluAssetMascot -PathType Leaf) {
+      Copy-Item -LiteralPath $luluAssetMascot -Destination (Join-Path $luluDirectory 'lulu-mascot.gif') -Force
+    }
+    Copy-Item -LiteralPath $luluAssetTheme -Destination $luluThemePath -Force
+    Sync-DreamSkinThemeCss -DestinationDirectory $luluDirectory -FallbackCss $luluCss
+  } elseif (Test-Path -LiteralPath $luluThemePath -PathType Leaf) {
+    if (Test-Path -LiteralPath $luluCss -PathType Leaf) {
+      Sync-DreamSkinThemeCss -DestinationDirectory $luluDirectory -FallbackCss $luluCss
+    }
+  }
+
+  $active = Read-DreamSkinTheme -ThemeDirectory $paths.Active
+  if ([string]$active.Theme.id -ceq 'preset-qq-retro') {
+    $appleTheme = (Read-DreamSkinUtf8File -Path $appleAssetTheme) | ConvertFrom-Json -ErrorAction Stop
+    $null = Set-DreamSkinActiveTheme -ImagePath $appleAssetImage -Theme $appleTheme -StateRoot $StateRoot
+    $active = Read-DreamSkinTheme -ThemeDirectory $paths.Active
+  }
+
+  $retiredQqPreset = Join-Path $paths.Saved 'preset-qq-retro'
+  Assert-DreamSkinNoReparseComponents -Path $retiredQqPreset
+  if (Test-Path -LiteralPath $retiredQqPreset) {
+    Remove-Item -LiteralPath $retiredQqPreset -Recurse -Force -ErrorAction Stop
+  }
+
+  # 预设切换后，active-theme 保存的是独立副本。安装新运行时必须同步该副本，
+  # 否则注入器会加载旧 CSS，形成脚本与活动主题版本不一致的混合界面。
+  $activePresetCss = switch ([string]$active.Theme.id) {
+    'preset-apple-liquid' { $appleCss; break }
+    'preset-claymorphism' { $clayCss; break }
+    'preset-lulu' { $luluCss; break }
+    'preset-pop-art' { $popCss; break }
+    'preset-yier-bubu' { $yierCss; break }
+    default { $null }
+  }
+  if ($activePresetCss -and (Test-Path -LiteralPath $activePresetCss -PathType Leaf)) {
+    Sync-DreamSkinThemeCss -DestinationDirectory $paths.Active -FallbackCss $activePresetCss
+  }
+
   $null = Read-DreamSkinTheme -ThemeDirectory $paths.Active
   return $paths
 }
@@ -280,6 +431,7 @@ function Set-DreamSkinActiveTheme {
     if ($Name) { $Theme | Add-Member -NotePropertyName name -NotePropertyValue $Name -Force }
     if (-not $Theme.id) { $Theme | Add-Member -NotePropertyName id -NotePropertyValue 'custom' -Force }
     if (-not $Theme.appearance) { $Theme | Add-Member -NotePropertyName appearance -NotePropertyValue 'auto' -Force }
+    if (-not $Theme.css) { $Theme | Add-Member -NotePropertyName css -NotePropertyValue 'skin.css' -Force }
     if (-not $Theme.art) {
       $Theme | Add-Member -NotePropertyName art -NotePropertyValue `
         ([pscustomobject]@{ focusX = $null; focusY = $null; safeArea = 'auto'; taskMode = 'auto' }) -Force
@@ -301,6 +453,15 @@ function Set-DreamSkinActiveTheme {
   Copy-Item -LiteralPath $target -Destination $imageArchive -Force
   Assert-DreamSkinNoReparseComponents -Path $imageArchive
   Assert-DreamSkinImageFile -Path $imageArchive
+  # 仅换图时保留当前 active skin.css；若没有则回落到引擎默认 CSS。
+  $activeCss = Get-DreamSkinThemeCssPath -ThemeDirectory $paths.Active
+  if (-not (Test-Path -LiteralPath $activeCss -PathType Leaf)) {
+    $engineCss = Join-Path (Split-Path -Parent $PSScriptRoot) 'assets\dream-skin.css'
+    if (-not (Test-Path -LiteralPath $engineCss)) {
+      $engineCss = Join-Path $env:LOCALAPPDATA 'CodexDreamSkin\engine\assets\dream-skin.css'
+    }
+    Sync-DreamSkinThemeCss -DestinationDirectory $paths.Active -FallbackCss $engineCss
+  }
   return Read-DreamSkinTheme -ThemeDirectory $paths.Active
 }
 
@@ -331,7 +492,9 @@ function Save-DreamSkinCurrentTheme {
   $theme.id = $id
   $theme.name = $trimmed
   $theme.image = $imageName
+  if (-not $theme.css) { $theme | Add-Member -NotePropertyName css -NotePropertyValue 'skin.css' -Force }
   Write-DreamSkinTheme -ThemeDirectory $destination -Theme $theme
+  Sync-DreamSkinThemeCss -DestinationDirectory $destination -SourceDirectory $paths.Active
   return Read-DreamSkinTheme -ThemeDirectory $destination
 }
 
@@ -372,7 +535,25 @@ function Use-DreamSkinSavedTheme {
   }
   $saved = Read-DreamSkinTheme -ThemeDirectory $directory
   $theme = $saved.Theme | ConvertTo-Json -Depth 8 | ConvertFrom-Json
-  return Set-DreamSkinActiveTheme -ImagePath $saved.ImagePath -Theme $theme -StateRoot $StateRoot
+  if (-not $theme.css) { $theme | Add-Member -NotePropertyName css -NotePropertyValue 'skin.css' -Force }
+  $result = Set-DreamSkinActiveTheme -ImagePath $saved.ImagePath -Theme $theme -StateRoot $StateRoot
+  $engineCss = Join-Path (Split-Path -Parent $PSScriptRoot) 'assets\dream-skin.css'
+  if (-not (Test-Path -LiteralPath $engineCss)) {
+    $engineCss = Join-Path $env:LOCALAPPDATA 'CodexDreamSkin\engine\assets\dream-skin.css'
+  }
+  Sync-DreamSkinThemeCss -DestinationDirectory $paths.Active -SourceDirectory $directory -FallbackCss $engineCss
+  # 可选 mascot（如动图）一并拷入 active，供 injector 加载
+  if ($theme.mascot) {
+    $mascotName = [string]$theme.mascot
+    $sourceMascot = Join-Path $directory $mascotName
+    Assert-DreamSkinNoReparseComponents -Path $sourceMascot
+    if (Test-Path -LiteralPath $sourceMascot -PathType Leaf) {
+      $destinationMascot = Join-Path $paths.Active $mascotName
+      Assert-DreamSkinNoReparseComponents -Path $destinationMascot
+      Copy-Item -LiteralPath $sourceMascot -Destination $destinationMascot -Force
+    }
+  }
+  return $result
 }
 
 function Set-DreamSkinPaused {

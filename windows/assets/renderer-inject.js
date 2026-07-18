@@ -1,7 +1,7 @@
-((cssText, artDataUrl, rawConfig) => {
+((cssText, artDataUrl, mascotDataUrl, rawConfig) => {
   const STATE_KEY = "__CODEX_DREAM_SKIN_STATE__";
   const STYLE_ID = "codex-dream-skin-style";
-  const CHROME_ID = "codex-dream-skin-chrome";
+  const MASCOT_ID = "codex-dream-skin-mascot";
   const ROOT_CLASSES = [
     "codex-dream-skin",
     "dream-theme-light",
@@ -18,6 +18,8 @@
     "dream-task-ambient",
     "dream-task-banner",
     "dream-task-off",
+    "dream-settings",
+    "dream-has-mascot",
   ];
   const ROOT_PROPERTIES = [
     "--dream-art",
@@ -27,6 +29,7 @@
     "--dream-accent",
     "--dream-accent-ink",
     "--dream-image-luma",
+    "--dream-mascot-slot",
   ];
   const HOME_UTILITY_CLASS = "dream-home-utility";
   const installToken = {};
@@ -90,14 +93,20 @@
   if (previous?.timer) clearInterval(previous.timer);
   if (previous?.scheduler?.timeout) clearTimeout(previous.scheduler.timeout);
   if (previous?.artUrl) URL.revokeObjectURL(previous.artUrl);
-  const artUrl = (() => {
-    const comma = artDataUrl.indexOf(",");
-    const binary = atob(artDataUrl.slice(comma + 1));
+  if (previous?.mascotUrl) URL.revokeObjectURL(previous.mascotUrl);
+  if (previous?.mascotResizeObserver) previous.mascotResizeObserver.disconnect();
+  const toBlobUrl = (dataUrl) => {
+    if (!dataUrl || typeof dataUrl !== "string" || !dataUrl.startsWith("data:")) return null;
+    const comma = dataUrl.indexOf(",");
+    if (comma < 0) return null;
+    const binary = atob(dataUrl.slice(comma + 1));
     const bytes = new Uint8Array(binary.length);
     for (let index = 0; index < binary.length; index += 1) bytes[index] = binary.charCodeAt(index);
-    const mime = /^data:([^;,]+)/.exec(artDataUrl)?.[1] || "image/png";
+    const mime = /^data:([^;,]+)/.exec(dataUrl)?.[1] || "image/png";
     return URL.createObjectURL(new Blob([bytes], { type: mime }));
-  })();
+  };
+  const artUrl = toBlobUrl(artDataUrl);
+  const mascotUrl = toBlobUrl(mascotDataUrl);
   const config = normalizeConfig(rawConfig);
   let profile = {
     ...defaultProfile,
@@ -283,8 +292,100 @@
     document.querySelectorAll(".dream-task").forEach((node) => node.classList.remove("dream-task"));
     document.querySelectorAll(".dream-home-shell").forEach((node) => node.classList.remove("dream-home-shell"));
     document.querySelectorAll(`.${HOME_UTILITY_CLASS}`).forEach((node) => node.classList.remove(HOME_UTILITY_CLASS));
+    unwrapComposerMascot();
     document.getElementById(STYLE_ID)?.remove();
-    document.getElementById(CHROME_ID)?.remove();
+    document.getElementById("codex-dream-skin-chrome")?.remove();
+  };
+
+  const unwrapComposerMascot = () => {
+    const state = window[STATE_KEY];
+    state?.mascotResizeObserver?.disconnect?.();
+    if (state) state.mascotResizeObserver = null;
+    if (state?.mascotScrollHandler) {
+      window.removeEventListener("scroll", state.mascotScrollHandler, true);
+      window.removeEventListener("resize", state.mascotScrollHandler, true);
+      state.mascotScrollHandler = null;
+    }
+    document.getElementById(MASCOT_ID)?.remove();
+    document.documentElement?.classList.remove("dream-has-mascot");
+    document.documentElement?.style.removeProperty("--dream-mascot-slot");
+  };
+
+  const ensureMascotImage = () => {
+    let img = document.getElementById(MASCOT_ID);
+    if (!img) {
+      img = document.createElement("img");
+      img.id = MASCOT_ID;
+      img.alt = "";
+      img.setAttribute("aria-hidden", "true");
+      img.draggable = false;
+      document.body.appendChild(img);
+    } else if (img.parentElement !== document.body) {
+      document.body.appendChild(img);
+    }
+    if (img.dataset.dreamSrc !== mascotUrl) {
+      img.src = mascotUrl;
+      img.dataset.dreamSrc = mascotUrl;
+    }
+    return img;
+  };
+
+  const syncComposerMascotSize = () => {
+    const root = document.documentElement;
+    const composer = document.querySelector(".composer-surface-chrome");
+    const img = document.getElementById(MASCOT_ID);
+    if (!composer || !img) return;
+    const gap = 12;
+    const edge = 16;
+    const rect = composer.getBoundingClientRect();
+    const height = Math.max(1, Math.round(rect.height));
+    const width = height;
+    const slot = width + gap + edge;
+    root.style.setProperty("--dream-mascot-slot", `${slot}px`);
+
+    const place = () => {
+      const next = composer.getBoundingClientRect();
+      const h = Math.max(1, Math.round(next.height) || height);
+      const w = h;
+      let left = Math.round(next.right + gap);
+      let top = Math.round(next.top);
+      const maxLeft = Math.max(edge, window.innerWidth - edge - w);
+      const maxTop = Math.max(edge, window.innerHeight - edge - h);
+      left = Math.min(Math.max(left, edge), maxLeft);
+      top = Math.min(Math.max(top, edge), maxTop);
+      img.style.setProperty("height", `${h}px`, "important");
+      img.style.setProperty("width", `${w}px`, "important");
+      img.style.top = `${top}px`;
+      img.style.left = `${left}px`;
+    };
+    requestAnimationFrame(() => requestAnimationFrame(place));
+  };
+
+  const ensureComposerMascot = () => {
+    const root = document.documentElement;
+    const composer = document.querySelector(".composer-surface-chrome");
+    if (!mascotUrl || !composer) {
+      unwrapComposerMascot();
+      return;
+    }
+    root.classList.add("dream-has-mascot");
+    const img = ensureMascotImage();
+    img.className = "dream-composer-mascot";
+    const state = window[STATE_KEY];
+    if (state) {
+      state.mascotResizeObserver?.disconnect?.();
+      state.mascotResizeObserver = null;
+      if (typeof ResizeObserver === "function") {
+        state.mascotResizeObserver = new ResizeObserver(() => syncComposerMascotSize());
+        state.mascotResizeObserver.observe(composer);
+      }
+      if (!state.mascotScrollHandler) {
+        state.mascotScrollHandler = () => syncComposerMascotSize();
+        window.addEventListener("scroll", state.mascotScrollHandler, true);
+        window.addEventListener("resize", state.mascotScrollHandler, true);
+      }
+    }
+    syncComposerMascotSize();
   };
 
   const applyProfile = (root) => {
@@ -342,12 +443,30 @@
       style.id = STYLE_ID;
       (document.head || root).appendChild(style);
     }
-    if (style.dataset.dreamVersion !== "3") {
+    // 主题切换会换整段 cssText；必须按内容更新，不能只靠固定 version。
+    if (style.textContent !== cssText) {
       style.textContent = cssText;
-      style.dataset.dreamVersion = "3";
     }
+    style.dataset.dreamVersion = "5";
 
-    const home = document.querySelector('[role="main"]:has([data-testid="home-icon"])');
+    // Work 首页没有 home-icon，需同时识别建议卡 / home-main-content / 首页工具条，
+    // 否则会落成任务态厚白纱，壁纸被糊成浅白。
+    const findHomeRoute = () => {
+      const roleMains = Array.from(document.querySelectorAll('[role="main"]'));
+      for (const candidate of roleMains) {
+        if (candidate.querySelector?.('[data-testid="home-icon"]')) return candidate;
+      }
+      for (const candidate of roleMains) {
+        if (candidate.querySelector?.('[class*="home-suggestions"]')) return candidate;
+        const cls = String(candidate.className || "");
+        if (cls.includes("home-main-content")) return candidate;
+      }
+      for (const candidate of roleMains) {
+        if (candidate.querySelector?.('[class*="_homeUtilityBar_"]')) return candidate;
+      }
+      return null;
+    };
+    const home = findHomeRoute();
     for (const candidate of document.querySelectorAll('[role="main"]')) {
       candidate.classList.toggle("dream-home", candidate === home);
       candidate.classList.toggle("dream-task", candidate !== home);
@@ -359,15 +478,34 @@
     for (const candidate of utilityBars) candidate.classList.add(HOME_UTILITY_CLASS);
     shellMain.classList.toggle("dream-home-shell", Boolean(home));
 
-    let chrome = document.getElementById(CHROME_ID);
-    if (!chrome || chrome.parentElement !== document.body) {
-      chrome?.remove();
-      chrome = document.createElement("div");
-      chrome.id = CHROME_ID;
-      chrome.setAttribute("aria-hidden", "true");
-      document.body.appendChild(chrome);
+    // 设置页：左侧出现「返回应用 / 搜索设置 / 常规」等导航时同步波普浅色底
+    const settingsHint = `${shellSidebar.innerText || ""}\n${shellMain.innerText || ""}`;
+    const isSettings = /返回应用|搜索设置|Search settings|Back to app/.test(settingsHint)
+      && /(常规|外观|个性化|权限|General|Appearance|Personalization)/.test(settingsHint);
+    root.classList.toggle("dream-settings", isSettings);
+    for (const node of document.querySelectorAll(".dream-settings-panel")) {
+      if (!isSettings) node.classList.remove("dream-settings-panel");
     }
-    chrome.classList.toggle("dream-home-shell", Boolean(home));
+    if (isSettings) {
+      for (const el of shellMain.querySelectorAll("div, section, article, main")) {
+        const rect = el.getBoundingClientRect();
+        if (rect.width < 420 || rect.height < 280) continue;
+        let avg = 255;
+        try {
+          const bg = getComputedStyle(el).backgroundColor || "";
+          const match = bg.match(/rgba?\((\d+),\s*(\d+),\s*(\d+)(?:,\s*([\d.]+))?/);
+          if (!match) continue;
+          const alpha = match[4] === undefined ? 1 : Number(match[4]);
+          if (alpha < 0.55) continue;
+          avg = (Number(match[1]) + Number(match[2]) + Number(match[3])) / 3;
+        } catch {
+          continue;
+        }
+        if (avg < 70) el.classList.add("dream-settings-panel");
+      }
+    }
+
+    ensureComposerMascot();
   };
 
   const cleanup = () => {
@@ -379,6 +517,12 @@
     if (state?.timer) clearInterval(state.timer);
     if (state?.scheduler?.timeout) clearTimeout(state.scheduler.timeout);
     if (state?.artUrl) URL.revokeObjectURL(state.artUrl);
+    if (state?.mascotUrl) URL.revokeObjectURL(state.mascotUrl);
+    state?.mascotResizeObserver?.disconnect?.();
+    if (state?.mascotScrollHandler) {
+      window.removeEventListener("scroll", state.mascotScrollHandler, true);
+      window.removeEventListener("resize", state.mascotScrollHandler, true);
+    }
     delete window[STATE_KEY];
     return true;
   };
@@ -403,7 +547,9 @@
   });
   const timer = setInterval(ensure, 5000);
   window[STATE_KEY] = {
-    ensure, cleanup, observer, timer, scheduler, artUrl, profile, config, installToken, version: "1.2.0",
+    ensure, cleanup, observer, timer, scheduler, artUrl, mascotUrl,
+    mascotResizeObserver: null, mascotScrollHandler: null,
+    profile, config, installToken, version: "1.2.0",
   };
   ensure();
   analyzeArt().then((result) => {
@@ -414,4 +560,4 @@
     ensure();
   });
   return { installed: true, version: "1.2.0", adaptive: true };
-})(__DREAM_CSS_JSON__, __DREAM_ART_JSON__, __DREAM_THEME_JSON__)
+})(__DREAM_CSS_JSON__, __DREAM_ART_JSON__, __DREAM_MASCOT_JSON__, __DREAM_THEME_JSON__)

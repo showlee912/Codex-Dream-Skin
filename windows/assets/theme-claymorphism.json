@@ -1,0 +1,23 @@
+{
+  "schemaVersion": 1,
+  "id": "preset-claymorphism",
+  "name": "粘土拟态",
+  "brandSubtitle": "CLAYMORPHISM",
+  "tagline": "柔和立体、大圆角、内外阴影——像捏软粘土一样的工作台。",
+  "projectPrefix": "选择项目 · ",
+  "projectLabel": "◉  选择项目",
+  "statusText": "CLAY SKIN ONLINE",
+  "quote": "SOFT. ROUND. PLAYFUL.",
+  "image": "claymorphism-wallpaper.jpg",
+  "css": "skin.css",
+  "appearance": "light",
+  "palette": {
+    "accent": "#7d70e0"
+  },
+  "art": {
+    "focusX": 0.5,
+    "focusY": 0.4,
+    "safeArea": "left",
+    "taskMode": "ambient"
+  }
+}

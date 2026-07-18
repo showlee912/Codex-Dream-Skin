@@ -21,7 +21,16 @@ $mutex = [System.Threading.Mutex]::new($false, "Local\CodexDreamSkin.$sid.Tray")
 $acquired = $false
 try {
   try { $acquired = $mutex.WaitOne(0) } catch [System.Threading.AbandonedMutexException] { $acquired = $true }
-  if (-not $acquired) { exit 0 }
+  if (-not $acquired) {
+    # 已有托盘实例时快捷方式会立刻退出；给用户可见提示，避免误以为“打不开”。
+    [void][System.Windows.Forms.MessageBox]::Show(
+      "Codex Dream Skin 托盘已在运行。`r`n`r`n请点任务栏右下角「^ / 显示隐藏的图标」，找到「Codex Dream Skin」后右键打开菜单。",
+      'Codex Dream Skin',
+      [System.Windows.Forms.MessageBoxButtons]::OK,
+      [System.Windows.Forms.MessageBoxIcon]::Information
+    )
+    exit 0
+  }
 
   $notify = [System.Windows.Forms.NotifyIcon]::new()
   $notify.Icon = [System.Drawing.SystemIcons]::Application
@@ -29,6 +38,12 @@ try {
   $notify.Visible = $true
   $menu = [System.Windows.Forms.ContextMenuStrip]::new()
   $notify.ContextMenuStrip = $menu
+  $notify.ShowBalloonTip(
+    4000,
+    'Codex Dream Skin',
+    '托盘已启动。请在任务栏右下角「^」中找到本图标，右键可换肤。',
+    [System.Windows.Forms.ToolTipIcon]::Info
+  )
 
   function Show-DreamSkinTrayError {
     param([string]$Message)
@@ -40,17 +55,80 @@ try {
     )
   }
 
+  # 主题/壁纸变更后：CDP 已就绪则热注入，否则才重启 Codex。
+  function Invoke-DreamSkinThemeReapply {
+    param([string]$BalloonText)
+    Set-DreamSkinPaused -Paused $false -StateRoot $StateRoot | Out-Null
+    $codex = $null
+    $identity = $null
+    try {
+      $codex = Get-DreamSkinCodexInstall
+      $identity = Get-DreamSkinVerifiedCdpIdentity -Port $Port -Codex $codex
+    } catch {}
+    if ($null -ne $identity) {
+      try {
+        $node = Get-DreamSkinNodeRuntime
+        $injector = Join-Path $PSScriptRoot 'injector.mjs'
+        $once = Invoke-DreamSkinNative -FilePath $node.Path -ArgumentList @(
+          $injector, '--once', '--port', "$Port",
+          '--browser-id', $identity.BrowserId,
+          '--theme-dir', $paths.Active,
+          '--timeout-ms', '45000'
+        )
+        if ($once.ExitCode -eq 0) {
+          # 顺带确保 watcher 还在；不在则无重启 Codex 地拉起
+          $watchAlive = $false
+          try {
+            $state = Read-DreamSkinState -Path $paths.State
+            if ($null -ne $state -and $state.injectorPid) {
+              $proc = Get-Process -Id ([int]$state.injectorPid) -ErrorAction SilentlyContinue
+              $watchAlive = $null -ne $proc
+            }
+          } catch {}
+          if (-not $watchAlive) {
+            Start-DreamSkinPowerShell -Script $startScript -Arguments @('-Port', "$Port")
+          }
+          if ($BalloonText) {
+            $notify.ShowBalloonTip(1800, 'Codex Dream Skin', $BalloonText, [System.Windows.Forms.ToolTipIcon]::Info)
+          }
+          return
+        }
+        Write-Warning 'Hot theme reapply failed; falling back to full restart.'
+      } catch {
+        Write-Warning $_.Exception.Message
+      }
+    }
+    Start-DreamSkinPowerShell -Script $startScript -Arguments @('-Port', "$Port", '-RestartExisting')
+    if ($BalloonText) {
+      $notify.ShowBalloonTip(1800, 'Codex Dream Skin', $BalloonText, [System.Windows.Forms.ToolTipIcon]::Info)
+    }
+  }
+
   function Start-DreamSkinPowerShell {
     param([Parameter(Mandatory = $true)][string]$Script, [string[]]$Arguments = @())
     $scriptToken = ConvertTo-DreamSkinProcessArgument -Value $Script
     $argumentLine = '-NoProfile -ExecutionPolicy Bypass -File ' + $scriptToken
     if ($Arguments.Count -gt 0) { $argumentLine += ' ' + ($Arguments -join ' ') }
-    Start-Process -FilePath $powershell -ArgumentList $argumentLine | Out-Null
+    # Windows Terminal 作默认终端时会忽略 -WindowStyle Hidden，弹出空白黑窗。
+    # 用 wscript Run(style=0) 启动，确保无控制台窗口。
+    $vbs = Join-Path $env:TEMP ('dream-skin-run-' + [guid]::NewGuid().ToString('N') + '.vbs')
+    $command = '"{0}" {1}' -f $powershell, $argumentLine
+    $escaped = $command.Replace('"', '""')
+    $vbsLines = @(
+      'Set sh = CreateObject("WScript.Shell")'
+      ('sh.Run "{0}", 0, False' -f $escaped)
+    )
+    [System.IO.File]::WriteAllLines($vbs, $vbsLines, [System.Text.UTF8Encoding]::new($false))
+    $wscript = Join-Path $env:SystemRoot 'System32\wscript.exe'
+    Start-Process -FilePath $wscript -ArgumentList @('//B', $vbs) | Out-Null
   }
 
   function Add-DreamSkinTrayItem {
     param(
-      [Parameter(Mandatory = $true)][System.Windows.Forms.ToolStripItemCollection]$Items,
+      # Clear() 后 Items / DropDownItems 为空集合；不加 AllowEmptyCollection 会触发参数绑定失败。
+      [Parameter(Mandatory = $true)]
+      [AllowEmptyCollection()]
+      [System.Windows.Forms.ToolStripItemCollection]$Items,
       [Parameter(Mandatory = $true)][string]$Text,
       [AllowNull()][scriptblock]$Action,
       [bool]$Enabled = $true
@@ -93,13 +171,12 @@ try {
     $null = Add-DreamSkinTrayItem -Items $menu.Items -Text '更换背景图' -Action {
       $dialog = [System.Windows.Forms.OpenFileDialog]::new()
       $dialog.Title = '选择 Codex Dream Skin 背景图'
-      $dialog.Filter = 'Image files|*.png;*.jpg;*.jpeg;*.webp|All files|*.*'
+      $dialog.Filter = 'Image files|*.png;*.jpg;*.jpeg;*.webp;*.gif|All files|*.*'
       $dialog.Multiselect = $false
       try {
         if ($dialog.ShowDialog() -eq [System.Windows.Forms.DialogResult]::OK) {
           $null = Set-DreamSkinActiveTheme -ImagePath $dialog.FileName -Theme $null -StateRoot $StateRoot
-          Set-DreamSkinPaused -Paused $false -StateRoot $StateRoot | Out-Null
-          $notify.ShowBalloonTip(1800, 'Codex Dream Skin', '背景图已更新。', [System.Windows.Forms.ToolTipIcon]::Info)
+          Invoke-DreamSkinThemeReapply -BalloonText '背景图已更新。'
         }
       } finally {
         $dialog.Dispose()
@@ -125,8 +202,7 @@ try {
         $savedName = $saved.Name
         $savedAction = {
           $null = Use-DreamSkinSavedTheme -ThemeDirectory $savedPath -StateRoot $StateRoot
-          Set-DreamSkinPaused -Paused $false -StateRoot $StateRoot | Out-Null
-          $notify.ShowBalloonTip(1800, 'Codex Dream Skin', "已应用：$savedName", [System.Windows.Forms.ToolTipIcon]::Info)
+          Invoke-DreamSkinThemeReapply -BalloonText ("已应用：{0}" -f $savedName)
         }.GetNewClosure()
         $null = Add-DreamSkinTrayItem -Items $savedMenu.DropDownItems -Text $savedName -Action $savedAction
       }

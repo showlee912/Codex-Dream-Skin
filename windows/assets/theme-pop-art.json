@@ -1,0 +1,23 @@
+{
+  "schemaVersion": 1,
+  "id": "preset-pop-art",
+  "name": "波普漫画",
+  "brandSubtitle": "POP ART CODEX",
+  "tagline": "粗描边、高饱和、本戴点阵——把工作台变成漫画页。",
+  "projectPrefix": "选择项目 · ",
+  "projectLabel": "◉  选择项目",
+  "statusText": "POP SKIN ONLINE",
+  "quote": "POW! MAKE IT BOLD",
+  "image": "pop-art-wallpaper.jpg",
+  "css": "skin.css",
+  "appearance": "light",
+  "palette": {
+    "accent": "#ff2d8a"
+  },
+  "art": {
+    "focusX": 0.72,
+    "focusY": 0.42,
+    "safeArea": "left",
+    "taskMode": "ambient"
+  }
+}

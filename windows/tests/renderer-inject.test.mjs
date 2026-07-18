@@ -8,9 +8,10 @@ const here = path.dirname(fileURLToPath(import.meta.url));
 const windowsRoot = path.resolve(here, "..");
 const template = await fs.readFile(path.join(windowsRoot, "assets", "renderer-inject.js"), "utf8");
 const css = await fs.readFile(path.join(windowsRoot, "assets", "dream-skin.css"), "utf8");
-const buildPayload = (config = {}) => template
+const buildPayload = (config = {}, mascot = null) => template
   .replace("__DREAM_CSS_JSON__", JSON.stringify(".fixture { color: blue; }"))
   .replace("__DREAM_ART_JSON__", JSON.stringify("data:image/png;base64,AA=="))
+  .replace("__DREAM_MASCOT_JSON__", JSON.stringify(mascot))
   .replace("__DREAM_THEME_JSON__", JSON.stringify(config));
 const payload = buildPayload();
 
@@ -20,10 +21,13 @@ assert.doesNotMatch(
   "The skin must preserve Codex's native fixed header so the side-panel toggle remains reachable.",
 );
 
+
 function createFixture({
   shellPresent,
   staleSkin = false,
   homePresent = false,
+  /** @type {"icon"|"work"|"utility"} Codex 经典图标首页 / Work 建议卡首页 / 仅工具条 */
+  homeKind = "icon",
   utilityPresent = false,
   shellAppearance = "dark",
   computedColorScheme = "",
@@ -92,16 +96,40 @@ function createFixture({
   const shellMain = {
     classList: makeClassList(),
     getBoundingClientRect() {
-      return { left: 290, top: 36, width: 990, height: 784 };
+      return { left: 290, top: 36, width: 990, height: 784, right: 1280, bottom: 820 };
+    },
+  };
+  const shellSidebar = {
+    classList: makeClassList(),
+    innerText: "",
+    getBoundingClientRect() {
+      return { left: 0, top: 36, width: 260, height: 720, right: 260, bottom: 756 };
+    },
+    querySelectorAll() { return []; },
+    appendChild(child) {
+      child.parentElement = this;
+      if (child.id) nodes.set(child.id, child);
     },
   };
   const routeClasses = new Set();
   const utilityClasses = new Set();
   const utilityNode = { classList: makeClassList(utilityClasses) };
   const routeMain = {
+    className: homePresent && homeKind === "work" ? "[container-name:home-main-content]" : "",
     classList: makeClassList(routeClasses),
+    querySelector(selector) {
+      if (!homePresent) return null;
+      if (selector === '[data-testid="home-icon"]' && homeKind === "icon") return { tagName: "DIV" };
+      if (selector === '[class*="home-suggestions"]' && homeKind === "work") return { tagName: "DIV" };
+      if (selector === '[class*="_homeUtilityBar_"]' && (utilityPresent || homeKind === "utility")) {
+        return utilityNode;
+      }
+      return null;
+    },
     querySelectorAll(selector) {
-      if (selector === '[class*="_homeUtilityBar_"]' && utilityPresent) return [utilityNode];
+      if (selector === '[class*="_homeUtilityBar_"]' && (utilityPresent || homeKind === "utility")) {
+        return [utilityNode];
+      }
       return [];
     },
   };
@@ -124,12 +152,18 @@ function createFixture({
     return {
       id: "",
       dataset: {},
-      style: {},
+      style: { setProperty() {} },
       classList: makeClassList(),
       parentElement: null,
       textContent: "",
       innerHTML: "",
       setAttribute() {},
+      querySelector() { return null; },
+      querySelectorAll() { return []; },
+      appendChild(child) {
+        child.parentElement = this;
+        if (child.id) nodes.set(child.id, child);
+      },
       remove() { nodes.delete(this.id); },
     };
   };
@@ -150,10 +184,7 @@ function createFixture({
     getElementById(id) { return nodes.get(id) ?? null; },
     querySelector(selector) {
       if (selector === "main.main-surface") return hasShell ? shellMain : null;
-      if (selector === "aside.app-shell-left-panel") return hasShell ? {} : null;
-      if (selector === '[role="main"]:has([data-testid="home-icon"])') {
-        return hasShell && homePresent ? routeMain : null;
-      }
+      if (selector === "aside.app-shell-left-panel") return hasShell ? shellSidebar : null;
       return null;
     },
     querySelectorAll(selector) {
@@ -206,6 +237,7 @@ function createFixture({
     clearInterval: () => {},
     setTimeout: () => 2,
     clearTimeout: () => {},
+    requestAnimationFrame(callback) { callback(); return 1; },
     getComputedStyle() { return { colorScheme: computedColorScheme }; },
   };
   if (analysisFixture) {
@@ -235,7 +267,7 @@ assert.equal(mainResult.installed, true);
 assert.equal(main.rootClasses.has("codex-dream-skin"), true);
 assert.equal(main.rootStyles.get("--dream-art"), 'url("blob:fixture-1")');
 assert.equal(main.nodes.has("codex-dream-skin-style"), true);
-assert.equal(main.nodes.has("codex-dream-skin-chrome"), true);
+assert.equal(main.nodes.has("codex-dream-skin-chrome"), false);
 assert.equal(main.rootClasses.has("dream-theme-dark"), true);
 assert.equal(main.rootClasses.has("dream-art-standard"), true);
 assert.equal(main.rootClasses.has("dream-task-ambient"), true);
@@ -271,7 +303,7 @@ auxiliary.setShellPresent(true);
 auxiliary.context.window.__CODEX_DREAM_SKIN_STATE__.ensure();
 assert.equal(auxiliary.rootClasses.has("codex-dream-skin"), true);
 assert.equal(auxiliary.nodes.has("codex-dream-skin-style"), true);
-assert.equal(auxiliary.nodes.has("codex-dream-skin-chrome"), true);
+assert.equal(auxiliary.nodes.has("codex-dream-skin-chrome"), false);
 
 const configured = createFixture({
   shellPresent: true,
@@ -297,6 +329,27 @@ assert.equal(configured.routeClasses.has("dream-task"), false);
 assert.equal(configured.utilityClasses.has("dream-home-utility"), true);
 assert.equal(configured.context.window.__CODEX_DREAM_SKIN_STATE__.cleanup(), true);
 assert.equal(configured.utilityClasses.has("dream-home-utility"), false);
+
+const workHome = createFixture({
+  shellPresent: true,
+  homePresent: true,
+  homeKind: "work",
+  utilityPresent: true,
+});
+vm.runInNewContext(buildPayload({ appearance: "light" }), workHome.context);
+assert.equal(workHome.routeClasses.has("dream-home"), true, "Work 建议卡首页应识别为 dream-home");
+assert.equal(workHome.routeClasses.has("dream-task"), false);
+assert.equal(workHome.utilityClasses.has("dream-home-utility"), true);
+assert.equal(workHome.context.window.__CODEX_DREAM_SKIN_STATE__.cleanup(), true);
+
+const utilityOnlyHome = createFixture({
+  shellPresent: true,
+  homePresent: true,
+  homeKind: "utility",
+});
+vm.runInNewContext(buildPayload({ appearance: "light" }), utilityOnlyHome.context);
+assert.equal(utilityOnlyHome.routeClasses.has("dream-home"), true, "仅首页工具条也应识别为 dream-home");
+assert.equal(utilityOnlyHome.context.window.__CODEX_DREAM_SKIN_STATE__.cleanup(), true);
 
 const analysisPixels = new Uint8ClampedArray(48 * 12 * 4);
 for (let index = 0; index < 48 * 12; index += 1) {

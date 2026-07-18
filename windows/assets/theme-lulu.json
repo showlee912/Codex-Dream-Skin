@@ -1,0 +1,24 @@
+{
+  "schemaVersion": 1,
+  "id": "preset-lulu",
+  "name": "噜噜",
+  "brandSubtitle": "LULU",
+  "tagline": "橙子便签 × 噜噜漫画横版——暖黄开工台。",
+  "projectPrefix": "选择项目 · ",
+  "projectLabel": "◉  选择项目",
+  "statusText": "ORANGE LULU ONLINE",
+  "quote": "ORANGE YOU GLAD TO WORK?",
+  "image": "lulu-wallpaper.jpg",
+  "mascot": "lulu-mascot.gif",
+  "css": "skin.css",
+  "appearance": "light",
+  "palette": {
+    "accent": "#f0a020"
+  },
+  "art": {
+    "focusX": 0.62,
+    "focusY": 0.52,
+    "safeArea": "left",
+    "taskMode": "ambient"
+  }
+}

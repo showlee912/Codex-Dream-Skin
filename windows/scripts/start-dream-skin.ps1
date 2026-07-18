@@ -151,15 +151,23 @@ try {
       Write-Warning "Archived stale Dream Skin state at $staleStatePath"
     }
   } catch {
-    if ($launchedWithCdp) {
-      try {
-        Stop-DreamSkinCodex -Codex $codex -AllowForce
-        $null = Start-DreamSkinCodex -Codex $codex
-      } catch {
-        Write-Warning 'State validation rollback could not fully restart Codex; close Codex to ensure its CDP port is closed.'
+    # 旧 injector PID 身份对不上时，绝不能回滚刚拉起的 CDP Codex；只尽力清孤儿注入进程。
+    Write-Warning $_.Exception.Message
+    Get-CimInstance Win32_Process -ErrorAction SilentlyContinue |
+      Where-Object {
+        $_.Name -eq 'node.exe' -and
+        "$($_.CommandLine)" -match 'injector\.mjs' -and
+        "$($_.CommandLine)" -match '(^|\s)--watch(\s|$)'
+      } |
+      ForEach-Object {
+        try { Stop-Process -Id $_.ProcessId -Force -ErrorAction Stop } catch {
+          Write-Warning ("Could not stop orphan injector PID {0}." -f $_.ProcessId)
+        }
       }
+    if (Test-Path -LiteralPath $StatePath) {
+      $staleStatePath = Archive-DreamSkinStateFile -Path $StatePath
+      Write-Warning "Archived stale Dream Skin state at $staleStatePath"
     }
-    throw
   }
 
   # Keep a paused, already-running watcher paused until all state checks and any
@@ -225,11 +233,19 @@ try {
     }
     Write-DreamSkinState -Path $StatePath -State $state
 
-    $verify = Invoke-DreamSkinNative -FilePath $node.Path -ArgumentList @(
-      $Injector, '--verify', '--port', "$Port",
-      '--browser-id', $cdpIdentity.BrowserId, '--timeout-ms', '30000')
-    Write-DreamSkinUtf8FileAtomically -Path $VerifyPath -Content (($verify.Output -join "`r`n") + "`r`n")
-    if ($verify.ExitCode -ne 0) { throw "Dream Skin verification failed. See $VerifyPath" }
+    # watcher 刚启动时 shell/主题可能尚未装完；验证失败立刻回滚会拆掉 CDP，表现为「一切换皮肤就不渲染」
+    $verify = $null
+    $verifyOk = $false
+    for ($attempt = 1; $attempt -le 3; $attempt++) {
+      Start-Sleep -Seconds (1 + $attempt)
+      $verify = Invoke-DreamSkinNative -FilePath $node.Path -ArgumentList @(
+        $Injector, '--verify', '--port', "$Port",
+        '--browser-id', $cdpIdentity.BrowserId, '--timeout-ms', '45000')
+      Write-DreamSkinUtf8FileAtomically -Path $VerifyPath -Content (($verify.Output -join "`r`n") + "`r`n")
+      if ($verify.ExitCode -eq 0) { $verifyOk = $true; break }
+      Write-Warning ("Dream Skin verification attempt {0}/3 failed; retrying..." -f $attempt)
+    }
+    if (-not $verifyOk) { throw "Dream Skin verification failed. See $VerifyPath" }
   } catch {
     $startupError = $_
     $injectorStopped = $true

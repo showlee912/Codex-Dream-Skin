@@ -1,18 +1,22 @@
 {
   "schemaVersion": 1,
-  "id": "preset-romantic-rose",
-  "name": "桥本有菜",
-  "brandSubtitle": "CODEX DREAM SKIN",
-  "tagline": "把柔光与玫瑰带进今天的工作台。",
+  "id": "preset-apple-liquid",
+  "name": "苹果液态玻璃",
+  "brandSubtitle": "FREEFORM GLASS",
+  "tagline": "暖粉橙渐变、大圆角胶囊、液态玻璃面板——Freeform 气质。",
   "projectPrefix": "选择项目 · ",
   "projectLabel": "◉  选择项目",
-  "statusText": "DREAM SKIN ONLINE",
-  "quote": "MAKE SOMETHING WONDERFUL",
-  "image": "dream-reference.jpg",
-  "appearance": "auto",
+  "statusText": "LIQUID GLASS ONLINE",
+  "quote": "CREATE WITH CLEAR DEPTH.",
+  "image": "apple-liquid-wallpaper.jpg",
+  "css": "skins/apple-liquid.css",
+  "appearance": "light",
+  "palette": {
+    "accent": "#0084ff"
+  },
   "art": {
-    "focusX": 0.72,
-    "focusY": 0.45,
+    "focusX": 0.7,
+    "focusY": 0.4,
     "safeArea": "left",
     "taskMode": "ambient"
   }

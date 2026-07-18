@@ -78,5 +78,8 @@ assert.match(source, /if \(!fallbackTargets\.get\(id\)\) return;/,
   "Fallback listeners must stay inert after a successful early registration.");
 assert.match(source, /Page\.removeScriptToEvaluateOnNewDocument/,
   "Watcher shutdown and theme refresh must unregister persistent Page scripts.");
+assert.doesNotMatch(source,
+  /result\.stylePresent\s*&&\s*result\.chromePresent\s*&&\s*result\.chromePointerEvents/,
+  "Verification must not require the retired decorative chrome node.");
 
 console.log("PASS: Windows early injection is shell-guarded, generation-safe, ordered before probing, and fallback-scoped.");
